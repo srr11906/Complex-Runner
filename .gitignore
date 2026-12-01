@@ -1,1 +1,8 @@
 .DS_Store
+Reference/
+reference images/
+*.dex
+*.arsc
+*.apk
+*.aab
+

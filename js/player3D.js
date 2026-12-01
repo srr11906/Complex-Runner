@@ -5,8 +5,8 @@
 
 import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js";
 import { CONFIG } from "./config.js?v=20261108_sky_ascent_v81";
-import { BhairavaModel } from "./models/bhairavaModel.js?v=20261108_sky_ascent_v81";
-import { BujjiModel } from "./models/bujjiModel.js?v=20261108_sky_ascent_v81";
+import { BhairavaModel } from "./models/bhairavaModel.js?v=20261201_opt_v89";
+import { BujjiModel } from "./models/bujjiModel.js?v=20261201_opt_v89";
 
 export class Player3D {
   constructor(scene) {
@@ -109,6 +109,8 @@ export class Player3D {
     this.currentLane = 1; // 0: Left (-3m), 1: Center (0m), 2: Right (+3m)
     this.targetX = CONFIG.LANES[1];
     this.position = new THREE.Vector3(0, 0, 0);
+    this.prevX = 0;
+    this.prevZ = 0;
     this.velocityY = 0;
     this.isGrounded = true;
     this.groundElevation = 0; // Supports running on skiffs/containers!
@@ -219,6 +221,8 @@ export class Player3D {
     this.currentLane = 1;
     this.targetX = CONFIG.LANES[1];
     this.position.set(0, 0, 0);
+    this.prevX = 0;
+    this.prevZ = 0;
     this.velocityY = 0;
     this.isGrounded = true;
     this.groundElevation = 0;
@@ -443,7 +447,9 @@ export class Player3D {
 
   triggerBujjiAid(duration = 5.0) {
     this.healAidTimer = duration;
-    this.invulnerableTimer = 2.0; // 2.0s safe post-hit immunity so player clears the current obstacle
+    // Brief single-impact recovery buffer only; the hit obstacle itself is cleared/bypassed
+    // so any SECOND obstacle hit during the 5s heal window is reliably detected.
+    this.invulnerableTimer = 0.12;
     if (this.healGlitchGroup) this.healGlitchGroup.visible = true;
     if (this.bujji) this.bujji.setAid(true);
   }
@@ -548,7 +554,9 @@ export class Player3D {
     // 2. Poll & Process Buffered Inputs (Subway Surfers responsive controls)
     this.processInputBuffer();
 
-    // 3. Forward Movement along +Z axis
+    // 3. Record prior horizontal/longitudinal coordinates for swept anti-tunneling collision, then advance +Z
+    this.prevX = this.position.x;
+    this.prevZ = this.position.z;
     this.position.z += currentSpeed * dt;
 
     // 4. Critically Damped Quintic Smoothstep Lane Transition Kinematics

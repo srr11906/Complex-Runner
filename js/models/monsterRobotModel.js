@@ -11,7 +11,7 @@
 
 import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js";
 import { CONFIG } from "../config.js?v=20261012_audio_atomic_v70";
-import { assetLoader } from "./assetLoader3D.js?v=20261012_audio_atomic_v70";
+import { assetLoader } from "./assetLoader3D.js?v=20261201_opt_v89";
 
 const _tempVec = new THREE.Vector3();
 const _dir = new THREE.Vector3();
@@ -558,6 +558,21 @@ export class MonsterRobotModel {
           this.parts.main.add(meshInstance);
           this.parts.customGlbMesh = meshInstance;
           this.parts.customGlbKey = glbKey;
+          // Bind articulated sub-nodes inside sculpted patrol sentinel GLB
+          const glbHips = meshInstance.getObjectByName("hips");
+          this.parts.glbRig = glbHips ? {
+            hips: glbHips,
+            baseHipsY: glbHips.position.y,
+            torso: meshInstance.getObjectByName("torso"),
+            head: meshInstance.getObjectByName("head"),
+            leftArm: meshInstance.getObjectByName("leftArm"),
+            rightArm: meshInstance.getObjectByName("rightArm"),
+            leftLeg: meshInstance.getObjectByName("leftLeg"),
+            leftCalf: meshInstance.getObjectByName("leftCalf"),
+            rightLeg: meshInstance.getObjectByName("rightLeg"),
+            rightCalf: meshInstance.getObjectByName("rightCalf"),
+            vacuumCore: meshInstance.getObjectByName("vacuumCore")
+          } : null;
           // Hide procedural body meshes while keeping rigged bones for math
           if (this.parts.hips) this.parts.hips.visible = false;
         }
@@ -1213,19 +1228,56 @@ export class MonsterRobotModel {
     }
 
     if (this.parts.customGlbMesh && this.parts.customGlbMesh.visible) {
-      if (this.state === "sliding") {
-        this.parts.customGlbMesh.position.y = 0.2;
-        this.parts.customGlbMesh.rotation.x = -0.35;
-        this.parts.customGlbMesh.scale.y = 0.65;
-      } else if (this.state === "jumping") {
-        this.parts.customGlbMesh.position.y = 0.4;
-        this.parts.customGlbMesh.rotation.x = -0.15;
+      const rig = this.parts.glbRig;
+      if (rig) {
+        if (rig.vacuumCore) rig.vacuumCore.rotation.z += 10.0 * dt;
+        if (this.state === "sliding") {
+          rig.hips.position.y = THREE.MathUtils.lerp(rig.hips.position.y, rig.baseHipsY * 0.45, 0.25);
+          rig.hips.rotation.x = THREE.MathUtils.lerp(rig.hips.rotation.x, -0.62, 0.25);
+          if (rig.torso) rig.torso.rotation.x = THREE.MathUtils.lerp(rig.torso.rotation.x, 0.38, 0.25);
+          if (rig.leftLeg) rig.leftLeg.rotation.x = -1.1;
+          if (rig.rightLeg) rig.rightLeg.rotation.x = -0.9;
+          if (rig.leftArm) rig.leftArm.rotation.x = 0.6;
+          if (rig.rightArm) rig.rightArm.rotation.x = 0.6;
+        } else if (this.state === "jumping") {
+          rig.hips.position.y = THREE.MathUtils.lerp(rig.hips.position.y, rig.baseHipsY, 0.2);
+          rig.hips.rotation.x = THREE.MathUtils.lerp(rig.hips.rotation.x, -0.22, 0.2);
+          if (rig.torso) rig.torso.rotation.x = 0.08;
+          if (rig.leftLeg) rig.leftLeg.rotation.x = 0.72;
+          if (rig.rightLeg) rig.rightLeg.rotation.x = -0.55;
+          if (rig.leftArm) rig.leftArm.rotation.x = -1.15;
+          if (rig.rightArm) rig.rightArm.rotation.x = -1.15;
+        } else {
+          const stride = Math.sin(time * 14 * speedRatio);
+          rig.hips.position.y = rig.baseHipsY + Math.abs(stride) * 0.10;
+          rig.hips.rotation.x = 0;
+          if (rig.torso) rig.torso.rotation.x = 0.12;
+          if (rig.leftLeg) rig.leftLeg.rotation.x = stride * 0.88;
+          if (rig.rightLeg) rig.rightLeg.rotation.x = -stride * 0.88;
+          if (rig.leftCalf) rig.leftCalf.rotation.x = Math.max(0, -stride * 0.75);
+          if (rig.rightCalf) rig.rightCalf.rotation.x = Math.max(0, stride * 0.75);
+          if (rig.leftArm) rig.leftArm.rotation.x = -stride * 0.85;
+          if (rig.rightArm) rig.rightArm.rotation.x = stride * 0.85;
+          if (rig.head) rig.head.rotation.y = Math.sin(time * 6) * 0.12;
+        }
+        this.parts.customGlbMesh.position.y = 0;
+        this.parts.customGlbMesh.rotation.set(0, 0, 0);
         this.parts.customGlbMesh.scale.y = 1.0;
       } else {
-        this.parts.customGlbMesh.position.y = Math.abs(Math.sin(time * 14 * speedRatio)) * 0.12;
-        this.parts.customGlbMesh.rotation.x = 0.08;
-        this.parts.customGlbMesh.rotation.y = Math.sin(time * 7) * 0.06;
-        this.parts.customGlbMesh.scale.y = 1.0;
+        if (this.state === "sliding") {
+          this.parts.customGlbMesh.position.y = 0.2;
+          this.parts.customGlbMesh.rotation.x = -0.35;
+          this.parts.customGlbMesh.scale.y = 0.65;
+        } else if (this.state === "jumping") {
+          this.parts.customGlbMesh.position.y = 0.4;
+          this.parts.customGlbMesh.rotation.x = -0.15;
+          this.parts.customGlbMesh.scale.y = 1.0;
+        } else {
+          this.parts.customGlbMesh.position.y = Math.abs(Math.sin(time * 14 * speedRatio)) * 0.12;
+          this.parts.customGlbMesh.rotation.x = 0.08;
+          this.parts.customGlbMesh.rotation.y = Math.sin(time * 7) * 0.06;
+          this.parts.customGlbMesh.scale.y = 1.0;
+        }
       }
     }
 

@@ -7,6 +7,7 @@
 import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js";
 import { CONFIG } from "../config.js?v=20261012_audio_atomic_v70";
 import { textureGen } from "./textureGenerator.js?v=20261012_audio_atomic_v70";
+import { assetLoader } from "../models/assetLoader3D.js?v=20261201_opt_v89";
 
 export class Environment3D {
   constructor(scene) {
@@ -18,7 +19,12 @@ export class Environment3D {
     this.sunLight = null;
     this.sunTarget = null;
     this.sceneryNodes = [];
+    this._currentTheme = "wasteland";
+    this._envMapsBuilt = false;
+    this._wastelandEnvMap = null;
+    this._complexEnvMap = null;
     this.initEnvironment();
+    assetLoader.onReady(() => this.upgradeComplexLandmark());
   }
 
   initEnvironment() {
@@ -69,24 +75,24 @@ export class Environment3D {
     const midColor = new THREE.Color(0x92400E); // Warm sunset amber transition band
     const horizonColor = new THREE.Color(CONFIG.COLORS.SKY_HORIZON);
     const groundColor = new THREE.Color(CONFIG.COLORS.SAND_GROUND);
+    const tmpCol = new THREE.Color();
 
     for (let i = 0; i < count; i++) {
       const y = skyGeo.attributes.position.getY(i);
-      let c;
       if (y > 0) {
         const ratio = Math.min(1.0, y / 600);
         if (ratio < 0.35) {
-          c = new THREE.Color().copy(horizonColor).lerp(midColor, ratio / 0.35);
+          tmpCol.copy(horizonColor).lerp(midColor, ratio / 0.35);
         } else {
-          c = new THREE.Color().copy(midColor).lerp(topColor, Math.pow((ratio - 0.35) / 0.65, 0.7));
+          tmpCol.copy(midColor).lerp(topColor, Math.pow((ratio - 0.35) / 0.65, 0.7));
         }
       } else {
         const ratio = Math.min(1.0, -y / 600);
-        c = new THREE.Color().copy(horizonColor).lerp(groundColor, Math.pow(ratio, 0.7));
+        tmpCol.copy(horizonColor).lerp(groundColor, Math.pow(ratio, 0.7));
       }
-      colors[i * 3] = c.r;
-      colors[i * 3 + 1] = c.g;
-      colors[i * 3 + 2] = c.b;
+      colors[i * 3] = tmpCol.r;
+      colors[i * 3 + 1] = tmpCol.g;
+      colors[i * 3 + 2] = tmpCol.b;
     }
 
     skyGeo.setAttribute("color", new THREE.BufferAttribute(colors, 3));
@@ -230,7 +236,116 @@ export class Environment3D {
     this.scene.add(this.complexGroup);
   }
 
+  /**
+   * Build procedural PMREM equirectangular reflections so metallic PBR armor,
+   * vehicles, coins, and weapons reflect realistic Wasteland / Complex skies.
+   */
+  buildPMREMEnvironments(renderer) {
+    if (this._envMapsBuilt || !renderer) return;
+    this._envMapsBuilt = true;
+
+    const createEnvTexture = (stops, sunColor, rimGlow) => {
+      const canvas = document.createElement("canvas");
+      canvas.width = 256;
+      canvas.height = 128;
+      const ctx = canvas.getContext("2d");
+
+      const grad = ctx.createLinearGradient(0, 0, 0, 128);
+      for (const [pos, col] of stops) {
+        grad.addColorStop(pos, col);
+      }
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 256, 128);
+
+      // Specular solar highlight lobe for crisp metal reflections
+      const sunGrad = ctx.createRadialGradient(184, 34, 2, 184, 34, 34);
+      sunGrad.addColorStop(0, sunColor);
+      sunGrad.addColorStop(0.35, rimGlow);
+      sunGrad.addColorStop(1, "rgba(255,255,255,0)");
+      ctx.fillStyle = sunGrad;
+      ctx.fillRect(140, 0, 90, 72);
+
+      // Horizon bounce streak
+      const bounceGrad = ctx.createLinearGradient(0, 56, 0, 74);
+      bounceGrad.addColorStop(0, "rgba(255,255,255,0)");
+      bounceGrad.addColorStop(0.5, rimGlow);
+      bounceGrad.addColorStop(1, "rgba(255,255,255,0)");
+      ctx.fillStyle = bounceGrad;
+      ctx.fillRect(0, 56, 256, 18);
+
+      const eqTex = new THREE.CanvasTexture(canvas);
+      eqTex.mapping = THREE.EquirectangularReflectionMapping;
+      eqTex.colorSpace = THREE.SRGBColorSpace;
+      return eqTex;
+    };
+
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    pmrem.compileEquirectangularShader();
+
+    const wasteEq = createEnvTexture(
+      [
+        [0.0, "#122347"],
+        [0.35, "#78350F"],
+        [0.50, "#F59E0B"],
+        [0.62, "#8B4513"],
+        [1.0, "#3D1F0B"]
+      ],
+      "rgba(255, 251, 235, 1.0)",
+      "rgba(253, 224, 71, 0.55)"
+    );
+    this._wastelandEnvMap = pmrem.fromEquirectangular(wasteEq).texture;
+    wasteEq.dispose();
+
+    const complexEq = createEnvTexture(
+      [
+        [0.0, "#0284C7"],
+        [0.35, "#38BDF8"],
+        [0.50, "#E0F2FE"],
+        [0.62, "#64748B"],
+        [1.0, "#1E293B"]
+      ],
+      "rgba(255, 255, 255, 1.0)",
+      "rgba(56, 189, 248, 0.45)"
+    );
+    this._complexEnvMap = pmrem.fromEquirectangular(complexEq).texture;
+    complexEq.dispose();
+
+    pmrem.dispose();
+    this.applyActiveEnvMap();
+  }
+
+  applyActiveEnvMap() {
+    if (!this._envMapsBuilt) return;
+    const isComplex = this._currentTheme === "complex" || this._currentTheme === "complex_beta";
+    this.scene.environment = isComplex ? this._complexEnvMap : this._wastelandEnvMap;
+  }
+
+  /**
+   * Swap monolithic sky Complex citadel to sculpted 3D GLB once preloaded
+   */
+  upgradeComplexLandmark() {
+    if (!assetLoader.has("env_complex_pyramid") || !this.complexGroup) return;
+    const model = assetLoader.createInstance("env_complex_pyramid", {
+      targetWidth: 270,
+      targetHeight: 150,
+      preserveOrigin: false,
+      freezeStatic: true,
+      noCastShadow: true
+    });
+    if (!model) return;
+    // Clear simple procedural primitives cleanly and replace with detailed GLB citadel
+    while (this.complexGroup.children.length > 0) {
+      this.complexGroup.remove(this.complexGroup.children[0]);
+    }
+    model.position.set(0, -65, 0);
+    this.complexGroup.add(model);
+  }
+
   update(time, playerZ) {
+    if (!this._envMapsBuilt && typeof window !== "undefined" && window.gameEngine3D?.renderer) {
+      this.buildPMREMEnvironments(window.gameEngine3D.renderer);
+    }
+
     if (this.complexGroup) {
       this.complexGroup.position.z = playerZ + 380;
       this.complexGroup.rotation.y = time * 0.035;
@@ -256,22 +371,24 @@ export class Environment3D {
   }
 
   setTheme(theme = "wasteland") {
+    this._currentTheme = theme;
+    this.applyActiveEnvMap();
     const isComplex = theme === "complex" || theme === "complex_beta";
     if (isComplex) {
       // In Complex map: player is ALREADY inside the Complex, remove the floating triangular pyramid
       if (this.complexGroup) {
         this.complexGroup.visible = false;
       }
-      // Lush, pristine utopian daylight sky and atmospheric mist
-      this.scene.background = new THREE.Color(0x38BDF8);
+      // Lush, vibrant utopian daylight sky and atmospheric mist
+      this.scene.background = new THREE.Color(0x0EA5E9);
       if (this.scene.fog) {
-        this.scene.fog.color.setHex(0xBAE6FD);
-        this.scene.fog.near = 110;
-        this.scene.fog.far = 480;
+        this.scene.fog.color.setHex(0x7DD3FC);
+        this.scene.fog.near = 120;
+        this.scene.fog.far = 500;
       }
       if (this.sunLight) {
-        this.sunLight.color.setHex(0xF1F5F9);
-        this.sunLight.intensity = 2.9;
+        this.sunLight.color.setHex(0xFFF3D6);
+        this.sunLight.intensity = 3.45;
       }
       if (this.groundFloor && this.groundFloor.material) {
         this.groundFloor.material.map = textureGen.getComplexWaterTexture();
@@ -307,28 +424,28 @@ export class Environment3D {
     const count = geo.attributes.position.count;
     const colors = geo.attributes.color.array;
 
-    const topColor = isComplex ? new THREE.Color(0x0284C7) : new THREE.Color(CONFIG.COLORS.SKY_TOP);
-    const midColor = isComplex ? new THREE.Color(0x38BDF8) : new THREE.Color(0x92400E);
-    const horizonColor = isComplex ? new THREE.Color(0xBAE6FD) : new THREE.Color(CONFIG.COLORS.SKY_HORIZON);
-    const groundColor = isComplex ? new THREE.Color(0x15803D) : new THREE.Color(CONFIG.COLORS.SAND_GROUND);
+    const topColor = (this._skyTopCol || (this._skyTopCol = new THREE.Color())).setHex(isComplex ? 0x0369A1 : CONFIG.COLORS.SKY_TOP);
+    const midColor = (this._skyMidCol || (this._skyMidCol = new THREE.Color())).setHex(isComplex ? 0x0EA5E9 : 0x92400E);
+    const horizonColor = (this._skyHorCol || (this._skyHorCol = new THREE.Color())).setHex(isComplex ? 0xA5F3FC : CONFIG.COLORS.SKY_HORIZON);
+    const groundColor = (this._skyGndCol || (this._skyGndCol = new THREE.Color())).setHex(isComplex ? 0x10B981 : CONFIG.COLORS.SAND_GROUND);
+    const tmpCol = this._skyTmpCol || (this._skyTmpCol = new THREE.Color());
 
     for (let i = 0; i < count; i++) {
       const y = geo.attributes.position.getY(i);
-      let c;
       if (y > 0) {
         const ratio = Math.min(1.0, y / 600);
         if (ratio < 0.35) {
-          c = new THREE.Color().copy(horizonColor).lerp(midColor, ratio / 0.35);
+          tmpCol.copy(horizonColor).lerp(midColor, ratio / 0.35);
         } else {
-          c = new THREE.Color().copy(midColor).lerp(topColor, Math.pow((ratio - 0.35) / 0.65, 0.7));
+          tmpCol.copy(midColor).lerp(topColor, Math.pow((ratio - 0.35) / 0.65, 0.7));
         }
       } else {
         const ratio = Math.min(1.0, -y / 600);
-        c = new THREE.Color().copy(horizonColor).lerp(groundColor, Math.pow(ratio, 0.7));
+        tmpCol.copy(horizonColor).lerp(groundColor, Math.pow(ratio, 0.7));
       }
-      colors[i * 3] = c.r;
-      colors[i * 3 + 1] = c.g;
-      colors[i * 3 + 2] = c.b;
+      colors[i * 3] = tmpCol.r;
+      colors[i * 3 + 1] = tmpCol.g;
+      colors[i * 3 + 2] = tmpCol.b;
     }
     geo.attributes.color.needsUpdate = true;
   }

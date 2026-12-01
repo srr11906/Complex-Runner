@@ -17,8 +17,9 @@
  */
 
 import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js";
-import { CONFIG } from "../config.js?v=20261108_hardened_v84";
-import { textureGen } from "../world/textureGenerator.js?v=20261108_hardened_v84";
+import { CONFIG } from "../config.js?v=20261109_landing_recovery_v85";
+import { textureGen } from "../world/textureGenerator.js?v=20261109_landing_recovery_v85";
+import { assetLoader } from "./assetLoader3D.js?v=20261201_opt_v89";
 
 export class BhairavaModel {
   constructor() {
@@ -1160,6 +1161,85 @@ export class BhairavaModel {
         }
       });
     });
+
+    assetLoader.onReady(() => this.upgradeToGLB());
+  }
+
+  /**
+   * Swap procedural anatomy seamlessly for sculpted Blender hero_bhairava.glb
+   * while preserving exact bone pivot hierarchy and animation kinematics.
+   */
+  upgradeToGLB() {
+    if (this._glbUpgraded || !assetLoader.has("hero_bhairava")) return;
+    const glbRoot = assetLoader.cloneRigged("hero_bhairava");
+    if (!glbRoot) return;
+    this._glbUpgraded = true;
+
+    while (this.root.children.length > 0) {
+      this.root.remove(this.root.children[0]);
+    }
+    this.root.add(glbRoot);
+
+    const find = (name) => glbRoot.getObjectByName(name) || null;
+    this.parts = {
+      hips: find("hips"),
+      torso: find("torso"),
+      head: find("head"),
+      cloak: find("cloak"),
+      leftArm: find("leftArm"),
+      leftForearm: find("leftForearm"),
+      rightArm: find("rightArm"),
+      rightForearm: find("rightForearm"),
+      leftLeg: find("leftLeg"),
+      leftCalf: find("leftCalf"),
+      rightLeg: find("rightLeg"),
+      rightCalf: find("rightCalf")
+    };
+
+    this.cloakSegments = [];
+    if (this.parts.cloak) {
+      const seg0 = this.parts.cloak.getObjectByName("cloak_seg_0");
+      const seg1 = this.parts.cloak.getObjectByName("cloak_seg_1");
+      if (seg0) this.cloakSegments.push(seg0);
+      if (seg1) this.cloakSegments.push(seg1);
+    }
+
+    this.bootThrusters = [];
+    this.thrusterFlames = [];
+    this.innerFlames = [];
+    ["bootThrusterL", "bootThrusterR"].forEach((tName) => {
+      const bt = find(tName);
+      if (bt) {
+        bt.visible = false;
+        this.bootThrusters.push(bt);
+        bt.traverse((c) => {
+          if (c.isMesh) {
+            c.castShadow = false;
+            c.receiveShadow = false;
+            const n = c.name || "";
+            if (n.includes("OuterFlame")) this.thrusterFlames.push(c);
+            else if (n.includes("InnerFlame")) this.innerFlames.push(c);
+          }
+        });
+      }
+    });
+    this._bootThrustersVisible = false;
+
+    this.glbMaterials = {};
+    glbRoot.traverse((child) => {
+      if (child.isMesh && child.material) {
+        const matName = child.material.name || "";
+        if (!this.glbMaterials[matName]) {
+          this.glbMaterials[matName] = child.material.clone();
+        }
+        child.material = this.glbMaterials[matName];
+        const isFlame = matName.includes("Flame") || matName.includes("Thermal");
+        child.castShadow = !isFlame;
+        child.receiveShadow = !isFlame;
+      }
+    });
+
+    this.setOutfit(this.outfitTheme || "wasteland");
   }
 
   /**
@@ -1187,17 +1267,19 @@ export class BhairavaModel {
 
     // 1. Aerodynamic Flowing Runner Scarf / Jacket Tails
     if (cloak) {
-      const baseWindAngle = isJetpack ? -1.45 : (state === "sliding" ? -1.48 : (-0.45 - Math.min(0.55, speedRatio * 0.38)));
+      const sign = this._glbUpgraded ? 1 : -1;
+      const baseWindAngle = sign * (isJetpack ? 1.15 : (state === "sliding" ? 1.05 : (0.35 + Math.min(0.45, speedRatio * 0.28))));
       cloak.rotation.x = THREE.MathUtils.lerp(cloak.rotation.x, baseWindAngle, 0.24);
       if (state === "sliding") {
         cloak.rotation.y = THREE.MathUtils.lerp(cloak.rotation.y, 0, 0.24);
         cloak.rotation.z = THREE.MathUtils.lerp(cloak.rotation.z, 0, 0.24);
       }
-      this.cloakSegments.forEach((seg, idx) => {
+      for (let idx = 0; idx < this.cloakSegments.length; idx++) {
+        const seg = this.cloakSegments[idx];
         const flutterFreq = isJetpack ? 34 : (state === "sliding" ? 38 : 24);
         seg.rotation.y = Math.sin(time * flutterFreq + idx * 1.3) * (state === "sliding" ? 0.22 : 0.14);
         seg.rotation.z = Math.cos(time * (flutterFreq * 0.8) + idx * 1.1) * 0.08;
-      });
+      }
     }
 
     // 2. Jetpack Thrusters & Superhero Flight Mode
@@ -1358,10 +1440,26 @@ export class BhairavaModel {
       head.rotation.set(0.12, 0, 0);
 
       // Both knees flexed up in mid-air tuck
-      if (leftLeg) leftLeg.rotation.x = THREE.MathUtils.lerp(leftLeg.rotation.x, 0.72, 0.25);
-      if (leftCalf) leftCalf.rotation.x = THREE.MathUtils.lerp(leftCalf.rotation.x, 1.05, 0.25);
-      if (rightLeg) rightLeg.rotation.x = THREE.MathUtils.lerp(rightLeg.rotation.x, 0.45, 0.25);
-      if (rightCalf) rightCalf.rotation.x = THREE.MathUtils.lerp(rightCalf.rotation.x, 0.88, 0.25);
+      if (leftLeg) {
+        leftLeg.rotation.x = THREE.MathUtils.lerp(leftLeg.rotation.x, 0.72, 0.25);
+        leftLeg.rotation.y = 0;
+        leftLeg.rotation.z = 0;
+      }
+      if (leftCalf) {
+        leftCalf.rotation.x = THREE.MathUtils.lerp(leftCalf.rotation.x, 1.05, 0.25);
+        leftCalf.rotation.y = 0;
+        leftCalf.rotation.z = 0;
+      }
+      if (rightLeg) {
+        rightLeg.rotation.x = THREE.MathUtils.lerp(rightLeg.rotation.x, 0.45, 0.25);
+        rightLeg.rotation.y = 0;
+        rightLeg.rotation.z = 0;
+      }
+      if (rightCalf) {
+        rightCalf.rotation.x = THREE.MathUtils.lerp(rightCalf.rotation.x, 0.88, 0.25);
+        rightCalf.rotation.y = 0;
+        rightCalf.rotation.z = 0;
+      }
 
       if (leftArm) {
         leftArm.rotation.set(-1.20, -0.12, 0.20);
@@ -1403,18 +1501,30 @@ export class BhairavaModel {
     const sinP = Math.sin(phase);
     const cosP = Math.cos(phase);
 
-    // Left Leg
-    if (leftLeg) leftLeg.rotation.x = sinP * 0.92;
+    // Left Leg: Strictly forward-aligned stride
+    if (leftLeg) {
+      leftLeg.rotation.x = sinP * 0.92;
+      leftLeg.rotation.y = 0;
+      leftLeg.rotation.z = 0;
+    }
     if (leftCalf) {
       const kneeBendL = sinP < 0 ? Math.pow(-sinP, 1.2) * 1.30 : Math.max(0, cosP * 0.38);
       leftCalf.rotation.x = kneeBendL;
+      leftCalf.rotation.y = 0;
+      leftCalf.rotation.z = 0;
     }
 
-    // Right Leg
-    if (rightLeg) rightLeg.rotation.x = -sinP * 0.92;
+    // Right Leg: Strictly forward-aligned stride
+    if (rightLeg) {
+      rightLeg.rotation.x = -sinP * 0.92;
+      rightLeg.rotation.y = 0;
+      rightLeg.rotation.z = 0;
+    }
     if (rightCalf) {
       const kneeBendR = sinP > 0 ? Math.pow(sinP, 1.2) * 1.30 : Math.max(0, -cosP * 0.38);
       rightCalf.rotation.x = kneeBendR;
+      rightCalf.rotation.y = 0;
+      rightCalf.rotation.z = 0;
     }
 
     // Left Arm athletic pump
@@ -1425,6 +1535,8 @@ export class BhairavaModel {
     }
     if (leftForearm) {
       leftForearm.rotation.x = -0.98 - sinP * 0.26;
+      leftForearm.rotation.y = 0;
+      leftForearm.rotation.z = 0;
     }
 
     // Right Arm: Blaster Recoil vs Running Pump
@@ -1447,6 +1559,8 @@ export class BhairavaModel {
       }
       if (rightForearm) {
         rightForearm.rotation.x = -0.98 + sinP * 0.26;
+        rightForearm.rotation.y = 0;
+        rightForearm.rotation.z = 0;
       }
     }
   }
@@ -1457,6 +1571,28 @@ export class BhairavaModel {
   setOutfit(theme = "wasteland") {
     this.outfitTheme = theme;
     const isComplex = theme === "complex" || theme === "complex_beta";
+
+    if (this.glbMaterials) {
+      const gm = this.glbMaterials;
+      if (isComplex) {
+        if (gm.Bhairava_VestArmor) { gm.Bhairava_VestArmor.color.setHex(0xCBD5E1); gm.Bhairava_VestArmor.metalness = 0.72; gm.Bhairava_VestArmor.roughness = 0.24; }
+        if (gm.Bhairava_ChestDarkPlate) { gm.Bhairava_ChestDarkPlate.color.setHex(0x0F172A); gm.Bhairava_ChestDarkPlate.metalness = 0.85; gm.Bhairava_ChestDarkPlate.roughness = 0.20; }
+        if (gm.Bhairava_CowlScarf) { gm.Bhairava_CowlScarf.color.setHex(0x94A3B8); gm.Bhairava_CowlScarf.metalness = 0.35; }
+        if (gm.Bhairava_Insignia) { gm.Bhairava_Insignia.color.setHex(0x00E5FF); if (gm.Bhairava_Insignia.emissive) gm.Bhairava_Insignia.emissive.setHex(0x00E5FF); }
+        if (gm.Bhairava_GauntletCopper) { gm.Bhairava_GauntletCopper.color.setHex(0x1E293B); gm.Bhairava_GauntletCopper.metalness = 0.90; }
+        if (gm.Bhairava_CyanGlow) { gm.Bhairava_CyanGlow.color.setHex(0x00E5FF); if (gm.Bhairava_CyanGlow.emissive) gm.Bhairava_CyanGlow.emissive.setHex(0x00E5FF); }
+        if (gm.Bhairava_SneakerSole) { gm.Bhairava_SneakerSole.color.setHex(0x00E5FF); }
+      } else {
+        if (gm.Bhairava_VestArmor) { gm.Bhairava_VestArmor.color.setHex(0xFFFFFF); gm.Bhairava_VestArmor.metalness = 0.62; gm.Bhairava_VestArmor.roughness = 0.34; }
+        if (gm.Bhairava_ChestDarkPlate) { gm.Bhairava_ChestDarkPlate.color.setHex(0xFFFFFF); gm.Bhairava_ChestDarkPlate.metalness = 0.34; gm.Bhairava_ChestDarkPlate.roughness = 0.44; }
+        if (gm.Bhairava_CowlScarf) { gm.Bhairava_CowlScarf.color.setHex(0xFFFFFF); gm.Bhairava_CowlScarf.metalness = 0.04; }
+        if (gm.Bhairava_Insignia) { gm.Bhairava_Insignia.color.setHex(0xF51410); if (gm.Bhairava_Insignia.emissive) gm.Bhairava_Insignia.emissive.setHex(0xF51410); }
+        if (gm.Bhairava_GauntletCopper) { gm.Bhairava_GauntletCopper.color.setHex(0xFFFFFF); gm.Bhairava_GauntletCopper.metalness = 0.55; }
+        if (gm.Bhairava_CyanGlow) { gm.Bhairava_CyanGlow.color.setHex(0x0AF5AE); if (gm.Bhairava_CyanGlow.emissive) gm.Bhairava_CyanGlow.emissive.setHex(0x0AF5AE); }
+        if (gm.Bhairava_SneakerSole) { gm.Bhairava_SneakerSole.color.setHex(0xFFFFFF); }
+      }
+    }
+
     const m = this.materials;
     if (!m) return;
 

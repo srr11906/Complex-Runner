@@ -6,7 +6,7 @@
 
 import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js";
 import { CONFIG } from "../config.js?v=20261011_production_v60";
-import { assetLoader } from "./assetLoader3D.js?v=20261011_production_v60";
+import { assetLoader } from "./assetLoader3D.js?v=20261201_opt_v89";
 
 export class CollectibleFactory3D {
   constructor() {
@@ -253,6 +253,18 @@ export class CollectibleFactory3D {
     group.userData.type = "coin";
     group.userData.points = CONFIG.UNITS_PER_COIN;
 
+    if (assetLoader.has("collectible_unit_coin")) {
+      const coinModel = assetLoader.createInstance("collectible_unit_coin", {
+        targetHeight: 0.90,
+        preserveOrigin: true
+      });
+      if (coinModel) {
+        group.add(coinModel);
+        group.userData.radius = 0.55;
+        return group;
+      }
+    }
+
     // 1. Rich Gleaming Polished Royal Gold Base Plate
     const plate = new THREE.Mesh(this.geometries.coinPlate, this.materials.goldArmor);
     plate.rotation.x = Math.PI / 2;
@@ -340,8 +352,8 @@ export class CollectibleFactory3D {
 
     if (assetLoader.has("pickup_magnet_orb")) {
       const magnetModel = assetLoader.createInstance("pickup_magnet_orb", {
-        targetHeight: 0.9,
-        targetWidth: 0.9
+        targetHeight: 1.18,
+        targetWidth: 1.05
       });
       if (magnetModel) {
         magnetModel.position.set(0, 0, 0);
@@ -394,11 +406,11 @@ export class CollectibleFactory3D {
 
     if (assetLoader.has("pickup_battery_cell")) {
       const batteryModel = assetLoader.createInstance("pickup_battery_cell", {
-        targetHeight: 1.0,
-        targetWidth: 0.8
+        targetHeight: 1.25,
+        targetWidth: 1.05
       });
       if (batteryModel) {
-        batteryModel.position.set(0, 0, 0);
+        batteryModel.position.set(0, 0.05, 0);
         group.add(batteryModel);
       }
     } else {
@@ -449,8 +461,8 @@ export class CollectibleFactory3D {
 
     if (assetLoader.has("pickup_shield_bubble")) {
       const shieldModel = assetLoader.createInstance("pickup_shield_bubble", {
-        targetHeight: 0.9,
-        targetWidth: 0.9
+        targetHeight: 1.15,
+        targetWidth: 1.05
       });
       if (shieldModel) {
         shieldModel.position.set(0, 0, 0);
@@ -501,8 +513,8 @@ export class CollectibleFactory3D {
 
     if (assetLoader.has("pickup_multiplier_star")) {
       const starModel = assetLoader.createInstance("pickup_multiplier_star", {
-        targetHeight: 0.9,
-        targetWidth: 0.9
+        targetHeight: 1.15,
+        targetWidth: 1.15
       });
       if (starModel) {
         starModel.position.set(0, 0, 0);
@@ -524,46 +536,43 @@ export class CollectibleFactory3D {
         rib.rotation.z = angle;
         group.add(rib);
       }
+
+      // Full 3D Sculptural "2X" Emblem (True 3D Relief Catching Real-Time Specular Reflections)
+      const bar2Top = new THREE.Mesh(this.geometries.numBarH, this.materials.goldTrim);
+      bar2Top.position.set(-0.14, 0.12, 0.07);
+      group.add(bar2Top);
+
+      const bar2Right = new THREE.Mesh(this.geometries.numBarV, this.materials.goldTrim);
+      bar2Right.position.set(-0.065, 0.06, 0.07);
+      group.add(bar2Right);
+
+      const bar2Diag = new THREE.Mesh(this.geometries.numBarDiag, this.materials.goldTrim);
+      bar2Diag.position.set(-0.14, -0.01, 0.07);
+      bar2Diag.rotation.z = 0.55;
+      group.add(bar2Diag);
+
+      const bar2Base = new THREE.Mesh(this.geometries.numBarH, this.materials.goldTrim);
+      bar2Base.position.set(-0.14, -0.10, 0.07);
+      group.add(bar2Base);
+
+      const barX1 = new THREE.Mesh(this.geometries.xBarDiag, this.materials.goldTrim);
+      barX1.position.set(0.14, 0.01, 0.07);
+      barX1.rotation.z = Math.PI / 4;
+      group.add(barX1);
+
+      const barX2 = new THREE.Mesh(this.geometries.xBarDiag, this.materials.goldTrim);
+      barX2.position.set(0.14, 0.01, 0.07);
+      barX2.rotation.z = -Math.PI / 4;
+      group.add(barX2);
+
+      const coreNodeL = new THREE.Mesh(this.geometries.emblemCoreSphere, this.materials.neonCyanCore);
+      coreNodeL.position.set(-0.14, 0.01, 0.08);
+      group.add(coreNodeL);
+
+      const coreNodeR = new THREE.Mesh(this.geometries.emblemCoreSphere, this.materials.neonCyanCore);
+      coreNodeR.position.set(0.14, 0.01, 0.08);
+      group.add(coreNodeR);
     }
-
-    // Full 3D Sculptural "2X" Emblem (True 3D Relief Catching Real-Time Specular Reflections)
-    // 1. 3D "2" Glyph
-    const bar2Top = new THREE.Mesh(this.geometries.numBarH, this.materials.goldTrim);
-    bar2Top.position.set(-0.14, 0.12, 0.07);
-    group.add(bar2Top);
-
-    const bar2Right = new THREE.Mesh(this.geometries.numBarV, this.materials.goldTrim);
-    bar2Right.position.set(-0.065, 0.06, 0.07);
-    group.add(bar2Right);
-
-    const bar2Diag = new THREE.Mesh(this.geometries.numBarDiag, this.materials.goldTrim);
-    bar2Diag.position.set(-0.14, -0.01, 0.07);
-    bar2Diag.rotation.z = 0.55;
-    group.add(bar2Diag);
-
-    const bar2Base = new THREE.Mesh(this.geometries.numBarH, this.materials.goldTrim);
-    bar2Base.position.set(-0.14, -0.10, 0.07);
-    group.add(bar2Base);
-
-    // 2. 3D "X" Glyph
-    const barX1 = new THREE.Mesh(this.geometries.xBarDiag, this.materials.goldTrim);
-    barX1.position.set(0.14, 0.01, 0.07);
-    barX1.rotation.z = Math.PI / 4;
-    group.add(barX1);
-
-    const barX2 = new THREE.Mesh(this.geometries.xBarDiag, this.materials.goldTrim);
-    barX2.position.set(0.14, 0.01, 0.07);
-    barX2.rotation.z = -Math.PI / 4;
-    group.add(barX2);
-
-    // Glowing Neon Central Core Nodes
-    const coreNodeL = new THREE.Mesh(this.geometries.emblemCoreSphere, this.materials.neonCyanCore);
-    coreNodeL.position.set(-0.14, 0.01, 0.08);
-    group.add(coreNodeL);
-
-    const coreNodeR = new THREE.Mesh(this.geometries.emblemCoreSphere, this.materials.neonCyanCore);
-    coreNodeR.position.set(0.14, 0.01, 0.08);
-    group.add(coreNodeR);
 
     group.userData.radius = 0.85;
     return group;

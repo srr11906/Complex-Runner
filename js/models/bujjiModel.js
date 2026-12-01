@@ -5,6 +5,7 @@
 
 import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js";
 import { CONFIG } from "../config.js?v=20261011_production_v60";
+import { assetLoader } from "./assetLoader3D.js?v=20261201_opt_v89";
 
 export class BujjiModel {
   constructor() {
@@ -150,6 +151,47 @@ export class BujjiModel {
     // Aid / Healing State
     this.isAiding = false;
     this.aidLerp = 0.0;
+
+    assetLoader.onReady(() => this.upgradeToGLB());
+  }
+
+  /**
+   * Replace procedural pod with sculpted companion_bujji.glb once preloaded
+   */
+  upgradeToGLB() {
+    if (this._glbUpgraded || !assetLoader.has("companion_bujji")) return;
+    const model = assetLoader.createInstance("companion_bujji", {
+      targetWidth: 0.585,
+      preserveOrigin: true
+    });
+    if (!model) return;
+    this._glbUpgraded = true;
+
+    while (this.root.children.length > 0) {
+      this.root.remove(this.root.children[0]);
+    }
+    this.thrusterFlames = [];
+    this.irisRings = [];
+    this.eyeMesh = null;
+
+    let sharedEyeMat = null;
+    model.traverse((child) => {
+      if (!child.isMesh) return;
+      const name = child.name || "";
+      if (name.includes("BujjiFlame")) {
+        child.castShadow = false;
+        child.receiveShadow = false;
+        this.thrusterFlames.push(child);
+      } else if (name.includes("BujjiEyeCore") || name.includes("BujjiEye_")) {
+        if (!sharedEyeMat && child.material) {
+          sharedEyeMat = child.material.clone();
+        }
+        if (sharedEyeMat) child.material = sharedEyeMat;
+        if (!this.eyeMesh) this.eyeMesh = child;
+      }
+    });
+
+    this.root.add(model);
   }
 
   setAid(isAiding) {
@@ -187,9 +229,9 @@ export class BujjiModel {
     // High-energy thruster flames during medical flight
     const baseFlameScale = 0.85 + Math.random() * 0.35;
     const aidFlameMultiplier = 1.0 + this.aidLerp * 0.8;
-    this.thrusterFlames.forEach((f) => {
-      f.scale.set(aidFlameMultiplier, baseFlameScale * aidFlameMultiplier, aidFlameMultiplier);
-    });
+    for (let i = 0; i < this.thrusterFlames.length; i++) {
+      this.thrusterFlames[i].scale.set(aidFlameMultiplier, baseFlameScale * aidFlameMultiplier, aidFlameMultiplier);
+    }
 
     if (this.eyeMesh) {
       const normalGlow = 1.5 + Math.sin(time * 6) * 0.4;

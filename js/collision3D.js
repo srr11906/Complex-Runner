@@ -27,7 +27,30 @@ export class CollisionManager3D {
     }
 
     const pBounds = player.getBounds();
+    const halfW = (pBounds.maxX - pBounds.minX) * 0.5;
+    const halfD = (pBounds.maxZ - pBounds.minZ) * 0.5;
+    const currX = pBounds.centerX;
+    const currZ = pBounds.centerZ;
+    const prevX = typeof player.prevX === "number" ? player.prevX : currX;
+    const prevZ = typeof player.prevZ === "number" ? player.prevZ : currZ;
+    const dz = currZ - prevZ;
+    const useSweep = dz > 0.001 && dz < 4.5;
+
+    // Exact static/swept X-Z overlap helper to prevent high-speed / Battery-Saver Z tunneling
+    const overlapsXZ = (oZ, minX, maxX, minZ, maxZ) => {
+      if (pBounds.maxX > minX && pBounds.minX < maxX && pBounds.maxZ > minZ && pBounds.minZ < maxZ) {
+        return true;
+      }
+      if (useSweep && (prevZ + halfD) <= maxZ && (currZ - halfD) >= minZ) {
+        const tCross = Math.max(0, Math.min(1, (oZ - prevZ) / dz));
+        const crossX = prevX + (currX - prevX) * tCross;
+        return (crossX + halfW) > minX && (crossX - halfW) < maxX;
+      }
+      return false;
+    };
+
     let targetGroundY = 0;
+    let clearedBonusEvent = null;
 
     for (let i = 0; i < obstacles.length; i++) {
       const obs = obstacles[i];
@@ -74,8 +97,8 @@ export class CollisionManager3D {
               // Player is running or landing on the train rooftop deck
               targetGroundY = Math.max(targetGroundY, trainTopY);
               continue;
-            } else if (player.invulnerableTimer > 0) {
-              // During invulnerability window: safely ride train roof
+            } else if (player.invulnerableTimer > 0 || obs._graceIgnore) {
+              // Post-hit clearance / invulnerability window on THAT train: safely ride roof
               targetGroundY = Math.max(targetGroundY, trainTopY);
               if (player.position.y < trainTopY) {
                 player.position.y = trainTopY;
@@ -84,6 +107,7 @@ export class CollisionManager3D {
               continue;
             } else {
               // Solid body collision (Moving train or front face of static train)
+              player.groundElevation = targetGroundY;
               return {
                 type: "collision",
                 obstacle: obs
@@ -102,25 +126,23 @@ export class CollisionManager3D {
         const gateMinZ = oPos.z - 0.40;
         const gateMaxZ = oPos.z + 0.40;
 
-        const overlapX = pBounds.maxX > gateMinX && pBounds.minX < gateMaxX;
-        const overlapZ = pBounds.maxZ > gateMinZ && pBounds.minZ < gateMaxZ;
-
-        if (overlapX && overlapZ) {
+        if (overlapsXZ(oPos.z, gateMinX, gateMaxX, gateMinZ, gateMaxZ)) {
           // If jumping high above the gate structure (> 3.4m, e.g. off train roof or high jump)
           if (pBounds.minY >= 3.4) {
             continue;
           }
           // Slide clearance allows ducking under 1.25m opening
           if (pBounds.isSliding || pBounds.maxY <= 1.25) {
-            if (!obs._clearedSlide) {
+            if (!obs._clearedSlide && !clearedBonusEvent) {
               obs._clearedSlide = true;
-              return {
+              clearedBonusEvent = {
                 type: "slide_cleared",
                 obstacle: obs
               };
             }
             continue;
           }
+          player.groundElevation = targetGroundY;
           return {
             type: "collision",
             obstacle: obs,
@@ -138,6 +160,7 @@ export class CollisionManager3D {
         const overlapZ = pBounds.maxZ > targetMinZ && pBounds.minZ < targetMaxZ;
 
         if (overlapX && overlapZ) {
+          player.groundElevation = targetGroundY;
           return {
             type: "bounty_takedown",
             target: obs,
@@ -156,6 +179,7 @@ export class CollisionManager3D {
         const overlapZ = pBounds.maxZ > crateMinZ && pBounds.minZ < crateMaxZ;
 
         if (overlapX && overlapZ) {
+          player.groundElevation = targetGroundY;
           return {
             type: "crate_breached",
             crate: obs,
@@ -165,6 +189,7 @@ export class CollisionManager3D {
       } else if (type === "extraction_beacon") {
         const dist = Math.hypot(pBounds.centerX - oPos.x, pBounds.centerZ - oPos.z);
         if (dist < (obs.radius || 5.2)) {
+          player.groundElevation = targetGroundY;
           return {
             type: "extraction_triggered",
             beacon: obs,
@@ -183,20 +208,18 @@ export class CollisionManager3D {
         const hurdleMaxZ = oPos.z + 0.45;
         const hurdleHeight = (obs.mesh && obs.mesh.userData && obs.mesh.userData.height) || 1.85;
 
-        const overlapX = pBounds.maxX > hurdleMinX && pBounds.minX < hurdleMaxX;
-        const overlapZ = pBounds.maxZ > hurdleMinZ && pBounds.minZ < hurdleMaxZ;
-
-        if (overlapX && overlapZ) {
+        if (overlapsXZ(oPos.z, hurdleMinX, hurdleMaxX, hurdleMinZ, hurdleMaxZ)) {
           if (pBounds.minY < hurdleHeight) {
+            player.groundElevation = targetGroundY;
             return {
               type: "collision",
               obstacle: obs,
               reason: "must_jump"
             };
           } else {
-            if (!obs._clearedJump) {
+            if (!obs._clearedJump && !clearedBonusEvent) {
               obs._clearedJump = true;
-              return {
+              clearedBonusEvent = {
                 type: "jump_cleared",
                 obstacle: obs
               };
@@ -215,10 +238,8 @@ export class CollisionManager3D {
         const blockerMinZ = oPos.z - 0.45;
         const blockerMaxZ = oPos.z + 0.45;
 
-        const overlapX = pBounds.maxX > blockerMinX && pBounds.minX < blockerMaxX;
-        const overlapZ = pBounds.maxZ > blockerMinZ && pBounds.minZ < blockerMaxZ;
-
-        if (overlapX && overlapZ) {
+        if (overlapsXZ(oPos.z, blockerMinX, blockerMaxX, blockerMinZ, blockerMaxZ)) {
+          player.groundElevation = targetGroundY;
           return {
             type: "collision",
             obstacle: obs,
@@ -234,7 +255,7 @@ export class CollisionManager3D {
       player.isGrounded = false;
     }
 
-    return null;
+    return clearedBonusEvent;
   }
 
   /**

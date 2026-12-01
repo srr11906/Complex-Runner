@@ -4,17 +4,17 @@
  */
 
 import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js";
-import { CONFIG } from "./config.js?v=20261108_hardened_v84";
-import { AudioManager3D } from "./audio.js?v=20261108_hardened_v84";
-import { InputManager3D } from "./input.js?v=20261108_hardened_v84";
-import { Player3D } from "./player3D.js?v=20261108_hardened_v84";
-import { Environment3D } from "./world/environment.js?v=20261108_hardened_v84";
-import { TrackSegmentPool3D } from "./world/segmentPool.js?v=20261108_hardened_v84";
-import { CameraManager3D } from "./cameraManager.js?v=20261108_hardened_v84";
-import { CollisionManager3D } from "./collision3D.js?v=20261108_hardened_v84";
-import { MonsterRobotModel } from "./models/monsterRobotModel.js?v=20261108_hardened_v84";
-import { BountyManager } from "./bountyManager.js?v=20261108_hardened_v84";
-import { assetLoader } from "./models/assetLoader3D.js?v=20261108_hardened_v84";
+import { CONFIG } from "./config.js?v=20261109_landing_recovery_v85";
+import { AudioManager3D } from "./audio.js?v=20261109_landing_recovery_v85";
+import { InputManager3D } from "./input.js?v=20261109_landing_recovery_v85";
+import { Player3D } from "./player3D.js?v=20261201_opt_v89";
+import { Environment3D } from "./world/environment.js?v=20261201_opt_v89";
+import { TrackSegmentPool3D } from "./world/segmentPool.js?v=20261201_opt_v89";
+import { CameraManager3D } from "./cameraManager.js?v=20261109_landing_recovery_v85";
+import { CollisionManager3D } from "./collision3D.js?v=20261201_heal_hit_v88";
+import { MonsterRobotModel } from "./models/monsterRobotModel.js?v=20261201_opt_v89";
+import { BountyManager } from "./bountyManager.js?v=20261109_landing_recovery_v85";
+import { assetLoader } from "./models/assetLoader3D.js?v=20261201_opt_v89";
 
 export const GameState3D = {
   MENU: "menu",
@@ -858,7 +858,7 @@ export class GameEngine3D {
         this.complexDropTimer = 0;
       }
     } else if (this.complexDropPhase === "recovery") {
-      const recDur = 0.28;
+      const recDur = 0.32;
       const progress = Math.min(1.0, this.complexDropTimer / recDur);
 
       // Smoothly ramp speed back up
@@ -866,21 +866,66 @@ export class GameEngine3D {
       this.player.position.z += this.currentSpeed * dt;
       this.player.root.position.copy(this.player.position);
 
-      // Smoothly raise hips and limbs
+      // Smoothly raise hips and limbs across all 3 axes
       if (parts) {
-        const baseY = this.player.bhairava.baseHipsY || 0.86;
+        const baseY = this.player.bhairava.baseHipsY || 1.08;
         if (parts.hips) {
           parts.hips.position.y = THREE.MathUtils.lerp(baseY - 0.38, baseY, progress);
           parts.hips.rotation.x = THREE.MathUtils.lerp(0.22, 0, progress);
+          parts.hips.rotation.y = 0;
+          parts.hips.rotation.z = 0;
         }
-        if (parts.torso) parts.torso.rotation.x = THREE.MathUtils.lerp(0.72, 0.18, progress);
-        if (parts.head) parts.head.rotation.x = THREE.MathUtils.lerp(-0.55, 0, progress);
+        if (parts.torso) {
+          parts.torso.rotation.x = THREE.MathUtils.lerp(0.72, 0.18, progress);
+          parts.torso.rotation.y = 0;
+          parts.torso.rotation.z = 0;
+        }
+        if (parts.head) {
+          parts.head.rotation.x = THREE.MathUtils.lerp(-0.55, 0, progress);
+          parts.head.rotation.y = 0;
+          parts.head.rotation.z = 0;
+        }
 
-        if (parts.rightArm) parts.rightArm.rotation.x = THREE.MathUtils.lerp(1.25, 0, progress);
-        if (parts.leftArm) parts.leftArm.rotation.x = THREE.MathUtils.lerp(-0.65, 0, progress);
-        if (parts.rightLeg) parts.rightLeg.rotation.x = THREE.MathUtils.lerp(-1.42, 0, progress);
-        if (parts.rightCalf) parts.rightCalf.rotation.x = THREE.MathUtils.lerp(1.55, 0, progress);
-        if (parts.leftLeg) parts.leftLeg.rotation.x = THREE.MathUtils.lerp(0.48, 0, progress);
+        if (parts.rightArm) {
+          parts.rightArm.rotation.x = THREE.MathUtils.lerp(1.25, 0, progress);
+          parts.rightArm.rotation.y = THREE.MathUtils.lerp(0.12, 0, progress);
+          parts.rightArm.rotation.z = THREE.MathUtils.lerp(-0.15, 0, progress);
+        }
+        if (parts.rightForearm) {
+          parts.rightForearm.rotation.x = THREE.MathUtils.lerp(0.10, 0, progress);
+          parts.rightForearm.rotation.y = 0;
+          parts.rightForearm.rotation.z = 0;
+        }
+        if (parts.leftArm) {
+          parts.leftArm.rotation.x = THREE.MathUtils.lerp(-0.65, 0, progress);
+          parts.leftArm.rotation.y = THREE.MathUtils.lerp(-0.25, 0, progress);
+          parts.leftArm.rotation.z = THREE.MathUtils.lerp(0.55, 0, progress);
+        }
+        if (parts.leftForearm) {
+          parts.leftForearm.rotation.x = THREE.MathUtils.lerp(-0.45, 0, progress);
+          parts.leftForearm.rotation.y = 0;
+          parts.leftForearm.rotation.z = 0;
+        }
+        if (parts.rightLeg) {
+          parts.rightLeg.rotation.x = THREE.MathUtils.lerp(-1.42, 0, progress);
+          parts.rightLeg.rotation.y = 0;
+          parts.rightLeg.rotation.z = THREE.MathUtils.lerp(0.12, 0, progress);
+        }
+        if (parts.rightCalf) {
+          parts.rightCalf.rotation.x = THREE.MathUtils.lerp(1.55, 0, progress);
+          parts.rightCalf.rotation.y = 0;
+          parts.rightCalf.rotation.z = 0;
+        }
+        if (parts.leftLeg) {
+          parts.leftLeg.rotation.x = THREE.MathUtils.lerp(0.48, 0, progress);
+          parts.leftLeg.rotation.y = 0;
+          parts.leftLeg.rotation.z = THREE.MathUtils.lerp(-0.42, 0, progress);
+        }
+        if (parts.leftCalf) {
+          parts.leftCalf.rotation.x = THREE.MathUtils.lerp(0.35, 0, progress);
+          parts.leftCalf.rotation.y = 0;
+          parts.leftCalf.rotation.z = 0;
+        }
       }
 
       // Fade out shockwave ring completely
@@ -890,10 +935,34 @@ export class GameEngine3D {
       }
 
       if (progress >= 1.0) {
-        // Drop sequence finished! Normal sprint loop resumes
+        // Drop sequence finished! Seamless transition back to normal sprint loop
         this.isComplexDropActive = false;
         if (this.complexShockwaveMesh) this.complexShockwaveMesh.visible = false;
         this.player.state = "running";
+        this.player.isGrounded = true;
+        this.player.isJumping = false;
+        this.player.isSliding = false;
+        this.player.velocityY = 0;
+        this.player.position.y = 0;
+        this.player.root.position.copy(this.player.position);
+
+        if (parts) {
+          const baseY = this.player.bhairava.baseHipsY || 1.08;
+          if (parts.hips) {
+            parts.hips.position.y = baseY;
+            parts.hips.rotation.set(0, 0, 0);
+          }
+          if (parts.torso) parts.torso.rotation.set(0.18, 0, 0);
+          if (parts.head) parts.head.rotation.set(0, 0, 0);
+          if (parts.leftLeg) parts.leftLeg.rotation.set(0, 0, 0);
+          if (parts.rightLeg) parts.rightLeg.rotation.set(0, 0, 0);
+          if (parts.leftCalf) parts.leftCalf.rotation.set(0, 0, 0);
+          if (parts.rightCalf) parts.rightCalf.rotation.set(0, 0, 0);
+          if (parts.leftArm) parts.leftArm.rotation.set(0, 0, 0);
+          if (parts.rightArm) parts.rightArm.rotation.set(0, 0, 0);
+          if (parts.leftForearm) parts.leftForearm.rotation.set(0, 0, 0);
+          if (parts.rightForearm) parts.rightForearm.rotation.set(0, 0, 0);
+        }
       }
     }
   }
@@ -937,12 +1006,15 @@ export class GameEngine3D {
       if (statusText && text) statusText.textContent = text;
     };
 
-    // Preload all 24 3D GLB assets in parallel with real progress callback
+    // Preload all 38 3D GLB assets in parallel with real progress callback
     assetLoader.preloadAll((completed, total, currentKey) => {
       const realPct = Math.floor((completed / total) * 85);
       const cleanKey = currentKey.replace(/_/g, " ").toUpperCase();
       updateDisplay(realPct, `LOADING ASSET (${completed}/${total}): ${cleanKey}...`);
     }).then(() => {
+      if (this.state === GameState3D.MENU && this.trackPool) {
+        this.trackPool.reset(true);
+      }
       // Smoothly advance from 85% to 100%
       let finishPct = 85;
       const finishInterval = setInterval(() => {
@@ -1244,7 +1316,18 @@ export class GameEngine3D {
     let targetRotY = 0;
     let currentRotX = 0;
     let currentRotY = 0;
-    let isMoving = false;
+    let tiltRafId = 0;
+
+    const cardSelector =
+      ".menu-viewport.active .menu-center-box, " +
+      ".menu-viewport.active .btn-play-massive, " +
+      ".game-modal-screen.active .squircle-card, " +
+      ".game-modal-screen.active .armory-card";
+
+    const scheduleTilt = () => {
+      if (tiltRafId || this.state === GameState3D.PLAYING || this._isTabHidden) return;
+      tiltRafId = requestAnimationFrame(animateTilt);
+    };
 
     window.addEventListener("pointermove", (e) => {
       // Battery & Performance: Ignore pointer parallax during active 3D gameplay
@@ -1253,43 +1336,36 @@ export class GameEngine3D {
       const normY = (e.clientY / window.innerHeight) - 0.5;
       targetRotX = normY * -10.0; // Max ±5 deg tilt
       targetRotY = normX * 10.0;
-      isMoving = true;
+      scheduleTilt();
     }, { passive: true });
 
     window.addEventListener("pointerleave", () => {
       targetRotX = 0;
       targetRotY = 0;
+      scheduleTilt();
     }, { passive: true });
 
     const animateTilt = () => {
-      // Idle completely during active 3D gameplay
-      if (this.state === GameState3D.PLAYING) {
-        requestAnimationFrame(animateTilt);
-        return;
-      }
+      tiltRafId = 0;
+      if (this.state === GameState3D.PLAYING || this._isTabHidden) return;
 
-      if (isMoving || Math.abs(currentRotX - targetRotX) > 0.05 || Math.abs(currentRotY - targetRotY) > 0.05) {
-        currentRotX += (targetRotX - currentRotX) * 0.12;
-        currentRotY += (targetRotY - currentRotY) * 0.12;
+      const diffX = targetRotX - currentRotX;
+      const diffY = targetRotY - currentRotY;
+      if (Math.abs(diffX) > 0.04 || Math.abs(diffY) > 0.04) {
+        currentRotX += diffX * 0.14;
+        currentRotY += diffY * 0.14;
 
-        const cards = document.querySelectorAll(
-          ".menu-viewport.active .menu-center-box, " +
-          ".menu-viewport.active .btn-play-massive, " +
-          ".game-modal-screen.active .squircle-card, " +
-          ".game-modal-screen.active .armory-card"
-        );
-
+        const cards = document.querySelectorAll(cardSelector);
+        const transformStr = `perspective(1000px) rotateX(${currentRotX.toFixed(2)}deg) rotateY(${currentRotY.toFixed(2)}deg)`;
         for (let i = 0; i < cards.length; i++) {
-          cards[i].style.transform = `perspective(1000px) rotateX(${currentRotX.toFixed(2)}deg) rotateY(${currentRotY.toFixed(2)}deg)`;
+          cards[i].style.transform = transformStr;
         }
-
-        if (Math.abs(currentRotX) < 0.02 && Math.abs(currentRotY) < 0.02 && targetRotX === 0) {
-          isMoving = false;
-        }
+        scheduleTilt();
+      } else {
+        currentRotX = targetRotX;
+        currentRotY = targetRotY;
       }
-      requestAnimationFrame(animateTilt);
     };
-    requestAnimationFrame(animateTilt);
   }
 
   onBountyCaptured(data) {
@@ -1443,7 +1519,7 @@ export class GameEngine3D {
       if (showJetpack && this.dom.fillJetpack) {
         const maxDur = this.player.jetpackMaxDuration || CONFIG.JETPACK_DURATION || 8.0;
         const pct = Math.max(0, Math.min(100, (this.player.jetpackTimer / maxDur) * 100));
-        const pctStr = `${pct.toFixed(1)}%`;
+        const pctStr = `${(Math.round(pct * 2) * 0.5).toFixed(1)}%`;
         if (this._lastJetpackPct !== pctStr) {
           this.dom.fillJetpack.style.width = pctStr;
           this._lastJetpackPct = pctStr;
@@ -1464,7 +1540,7 @@ export class GameEngine3D {
       if (showMagnet && this.dom.fillMagnet) {
         const maxDur = this.player.magnetMaxDuration || CONFIG.MAGNET_DURATION || 8.0;
         const pct = Math.max(0, Math.min(100, (this.player.magnetTimer / maxDur) * 100));
-        const pctStr = `${pct.toFixed(1)}%`;
+        const pctStr = `${(Math.round(pct * 2) * 0.5).toFixed(1)}%`;
         if (this._lastMagnetPct !== pctStr) {
           this.dom.fillMagnet.style.width = pctStr;
           this._lastMagnetPct = pctStr;
@@ -1485,7 +1561,7 @@ export class GameEngine3D {
       if (showMultiplier && this.dom.fillMultiplier) {
         const maxDur = this.player.multiplierMaxDuration || CONFIG.DOUBLE_POINTS_DURATION || 8.0;
         const pct = Math.max(0, Math.min(100, (this.player.multiplierTimer / maxDur) * 100));
-        const pctStr = `${pct.toFixed(1)}%`;
+        const pctStr = `${(Math.round(pct * 2) * 0.5).toFixed(1)}%`;
         if (this._lastMultPct !== pctStr) {
           this.dom.fillMultiplier.style.width = pctStr;
           this._lastMultPct = pctStr;
@@ -1506,7 +1582,7 @@ export class GameEngine3D {
       if (showShield && this.dom.fillShield) {
         const maxDur = this.player.shieldMaxDuration || CONFIG.SHIELD_DURATION || 8.0;
         const pct = Math.max(0, Math.min(100, (this.player.shieldTimer / maxDur) * 100));
-        const pctStr = `${pct.toFixed(1)}%`;
+        const pctStr = `${(Math.round(pct * 2) * 0.5).toFixed(1)}%`;
         if (this._lastShieldPct !== pctStr) {
           this.dom.fillShield.style.width = pctStr;
           this._lastShieldPct = pctStr;
@@ -1527,7 +1603,7 @@ export class GameEngine3D {
       if (showHarpoon && this.dom.fillHarpoon) {
         const maxDur = 8.0;
         const pct = Math.max(0, Math.min(100, (this.player.harpoonTimer / maxDur) * 100));
-        const pctStr = `${pct.toFixed(1)}%`;
+        const pctStr = `${(Math.round(pct * 2) * 0.5).toFixed(1)}%`;
         if (this._lastHarpoonPct !== pctStr) {
           this.dom.fillHarpoon.style.width = pctStr;
           this._lastHarpoonPct = pctStr;
@@ -1718,16 +1794,17 @@ export class GameEngine3D {
             this.safeAudio("playDialogue", "bujji");
             this.cameraManager.shake(0.60);
 
-            // Immediately clear/evade the hit obstacle so player NEVER takes a double-hit from the same object
+            // Immediately clear/evade ONLY the hit obstacle so player NEVER takes a double-hit
+            // from the same object, while remaining vulnerable to any NEXT obstacle during the heal window.
             const hitObs = hitResult.obstacle;
             if (hitObs) {
               if (hitObs.type === "train") {
+                hitObs._graceIgnore = true;
                 // Bujji repulsor launches player onto train rooftop deck with full clearance
                 this.player.position.y = 4.15;
                 this.player.groundElevation = 4.15;
                 this.player.isGrounded = true;
                 this.player.velocityY = 2.2;
-                this.player.invulnerableTimer = 2.5;
               } else {
                 // Hurdle, gate, or tall blocker: Demolish the obstacle with kinetic feedback
                 hitObs.destroyed = true;
@@ -1735,7 +1812,6 @@ export class GameEngine3D {
                   hitObs.mesh.visible = false;
                   if (hitObs.mesh.userData) hitObs.mesh.userData.destroyed = true;
                 }
-                this.player.invulnerableTimer = 2.0;
               }
             }
           }

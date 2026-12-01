@@ -12,13 +12,13 @@
   <!-- Favicon -->
   <link rel="icon" type="image/svg+xml" href="assets/ui/favicon.svg">
 
-  <!-- Clean, Modern Sans-Serif Font: Inter -->
+  <!-- Sci-Fi Tactical Display Fonts (Orbitron + Rajdhani + Inter) -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800;900&family=Orbitron:wght@700;800;900&family=Rajdhani:wght@600;700&display=swap" rel="stylesheet">
 
   <!-- Master Stylesheet -->
-  <link rel="stylesheet" href="css/style.css?v=20261108_hardened_v84">
+  <link rel="stylesheet" href="css/style.css?v=20261127_real3d_v87">
 
   <!-- ES Module Import Map for Three.js -->
   <script type="importmap">
@@ -35,10 +35,13 @@
     <!-- WebGL 3D Canvas Viewport -->
     <div id="canvas-container"></div>
 
-    <!-- 0. Production Loading Screen -->
+    <!-- 0. Production Loading Screen (Kalki Holotape Telemetry Splash) -->
     <div id="loading-screen" class="loading-overlay active">
+      <div class="loading-scan-grid" aria-hidden="true"></div>
       <div class="loading-container">
+        <div class="loading-hud-tag">BUJJI OS // NEURAL UPLINK 2898 AD</div>
         <div class="loading-logo-box">
+          <div class="loading-orbital-ring" aria-hidden="true"></div>
           <img src="assets/ui/logo.svg?v=20260922_dystopian_salvage_v45" alt="Complex Runner Logo" class="loading-logo-img">
         </div>
         <div class="loading-progress-box">
@@ -46,7 +49,7 @@
             <div id="loading-bar-fill" class="loading-bar-fill" style="width: 0%;"></div>
           </div>
           <div class="loading-details">
-            <span id="loading-status-text" class="loading-status-text">LOADING...</span>
+            <span id="loading-status-text" class="loading-status-text">INITIALIZING 3D ENGINE...</span>
             <span id="loading-pct-text" class="loading-pct-text">0%</span>
           </div>
         </div>
@@ -467,6 +470,6 @@
   </div>
 
   <!-- Main ES Module Script -->
-  <script type="module" src="js/script.js?v=20261108_hardened_v84"></script>
+  <script type="module" src="js/script.js?v=20261201_opt_v89"></script>
 </body>
 </html>

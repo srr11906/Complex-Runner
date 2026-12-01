@@ -4,9 +4,9 @@
  */
 
 import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js";
-import { CONFIG } from "../config.js?v=20261108_hardened_v84";
-import { textureGen } from "../world/textureGenerator.js?v=20261108_hardened_v84";
-import { assetLoader } from "./assetLoader3D.js?v=20261108_hardened_v84";
+import { CONFIG } from "../config.js?v=20261109_landing_recovery_v85";
+import { textureGen } from "../world/textureGenerator.js?v=20261109_landing_recovery_v85";
+import { assetLoader } from "./assetLoader3D.js?v=20261201_opt_v89";
 
 export class ObstacleFactory3D {
   constructor() {
@@ -495,6 +495,75 @@ export class ObstacleFactory3D {
     return group;
   }
 
+  /**
+   * Attach glowing magnetic repulsor thruster pods, rings, plasma cones, and ground halos
+   * under any train car so both GLB and procedural maglev trains levitate visibly.
+   */
+  addMaglevRepulsorBoosters(group, zCenter, spanLength, count, floatElevation = 0.75) {
+    for (let i = 0; i < count; i++) {
+      const zRel = count === 1
+        ? 0
+        : (-spanLength / 2 + (i / (count - 1)) * spanLength);
+      const zPos = zCenter + zRel;
+      for (let x of [-0.95, 0.95]) {
+        const pod = new THREE.Mesh(this.geometries.thrusterPod, this.materials.carbonFrame);
+        pod.position.set(x, floatElevation + 0.05, zPos);
+        group.add(pod);
+
+        const ring = new THREE.Mesh(this.geometries.thrusterRing, this.materials.repulsorPlasma);
+        ring.rotation.x = Math.PI / 2;
+        ring.position.set(x, floatElevation - 0.08, zPos);
+        group.add(ring);
+
+        const flame = new THREE.Mesh(this.geometries.thrusterFlame, this.materials.repulsorPlasma);
+        flame.rotation.x = Math.PI;
+        flame.position.set(x, floatElevation - 0.35, zPos);
+        group.add(flame);
+
+        const halo = new THREE.Mesh(this.geometries.thrusterHalo, this.materials.repulsorHalo);
+        halo.rotation.x = -Math.PI / 2;
+        halo.position.set(x, 0.04, zPos);
+        group.add(halo);
+      }
+    }
+  }
+
+  applyThemeFinishToGlbTrain(model, trainMats) {
+    if (!model || this.currentTheme !== "complex" || !trainMats) return;
+    const bodyCol = trainMats.body && trainMats.body.color ? trainMats.body.color : null;
+    const trimCol = trainMats.trim && trainMats.trim.color ? trainMats.trim.color : null;
+    if (!this._complexTrainMatCache) {
+      this._complexTrainMatCache = new Map();
+    }
+    if (!this._whiteColorScratch) {
+      this._whiteColorScratch = new THREE.Color(0xFFFFFF);
+    }
+    const bodyHex = bodyCol ? bodyCol.getHex() : 0;
+    const trimHex = trimCol ? trimCol.getHex() : 0;
+
+    model.traverse((child) => {
+      if (!child.isMesh || !child.material) return;
+      const mName = child.material.name || "";
+      if (!mName.includes("PrimaryHull") && !mName.includes("TrimAccent")) return;
+      const cacheKey = `${child.material.uuid}_${bodyHex}_${trimHex}`;
+      let cloned = this._complexTrainMatCache.get(cacheKey);
+      if (!cloned) {
+        cloned = child.material.clone();
+        if (mName.includes("PrimaryHull") && bodyCol) {
+          cloned.color.copy(bodyCol).lerp(this._whiteColorScratch, 0.18);
+          cloned.metalness = 0.72;
+          cloned.roughness = 0.22;
+        } else if (mName.includes("TrimAccent") && trimCol) {
+          cloned.color.copy(trimCol);
+          cloned.metalness = 0.88;
+          cloned.roughness = 0.20;
+        }
+        this._complexTrainMatCache.set(cacheKey, cloned);
+      }
+      child.material = cloned;
+    });
+  }
+
   createMaglevTrain(hasRamp = false, isMoving = false, length = 22.0) {
     if (!length || length <= 0) {
       length = 22.0;
@@ -539,6 +608,7 @@ export class ObstacleFactory3D {
         targetHeight: bodyHeight
       });
       if (trainModel) {
+        this.applyThemeFinishToGlbTrain(trainModel, trainMats);
         trainModel.position.set(0, floatElevation, 0);
         group.add(trainModel);
       }
@@ -574,32 +644,10 @@ export class ObstacleFactory3D {
       this.addCoachDetails(group, 0, length, width, bodyHeight, floatElevation, trainMats, true, hasRamp);
     }
 
+    // Attach glowing magnetic repulsor thrusters underneath ALL maglev train models (GLB + procedural)
+    this.addMaglevRepulsorBoosters(group, 0, length - 5.6, 4, floatElevation);
+
     if (!hasGLB) {
-      const numRepulsors = 4;
-      for (let i = 0; i < numRepulsors; i++) {
-        const zOffset = -length / 2 + 2.8 + i * ((length - 5.6) / (numRepulsors - 1));
-        for (let x of [-0.95, 0.95]) {
-          const pod = new THREE.Mesh(this.geometries.thrusterPod, this.materials.carbonFrame);
-          pod.position.set(x, floatElevation + 0.05, zOffset);
-          group.add(pod);
-
-          const ring = new THREE.Mesh(this.geometries.thrusterRing, this.materials.repulsorPlasma);
-          ring.rotation.x = Math.PI / 2;
-          ring.position.set(x, floatElevation - 0.08, zOffset);
-          group.add(ring);
-
-          const flame = new THREE.Mesh(this.geometries.thrusterFlame, this.materials.repulsorPlasma);
-          flame.rotation.x = Math.PI;
-          flame.position.set(x, floatElevation - 0.35, zOffset);
-          group.add(flame);
-
-          const halo = new THREE.Mesh(this.geometries.thrusterHalo, this.materials.repulsorHalo);
-          halo.rotation.x = -Math.PI / 2;
-          halo.position.set(x, 0.04, zOffset);
-          group.add(halo);
-        }
-      }
-
       const roofGrate = new THREE.Mesh(this.getTrainRoofGeo(length), trainMats.roof);
       roofGrate.position.set(0, totalTopY + 0.04, 0);
       group.add(roofGrate);
@@ -702,6 +750,7 @@ export class ObstacleFactory3D {
         targetHeight: bodyHeight
       });
       if (frontModel) {
+        this.applyThemeFinishToGlbTrain(frontModel, trainMats);
         frontModel.position.set(0, floatElevation, frontCarZ);
         group.add(frontModel);
       }
@@ -765,6 +814,7 @@ export class ObstacleFactory3D {
         targetHeight: bodyHeight
       });
       if (rearModel) {
+        this.applyThemeFinishToGlbTrain(rearModel, trainMats);
         rearModel.position.set(0, floatElevation, rearCarZ);
         group.add(rearModel);
       }
@@ -779,34 +829,13 @@ export class ObstacleFactory3D {
       this.addCoachDetails(group, rearCarZ, carLength, width, bodyHeight, floatElevation, trainMats, false, true);
     }
 
+    // Attach glowing magnetic repulsor thrusters underneath both cars (GLB + procedural)
+    for (let carCenter of [frontCarZ, rearCarZ]) {
+      this.addMaglevRepulsorBoosters(group, carCenter, carLength - 4.4, 2, floatElevation);
+    }
+
     const hasGLBTwo = assetLoader.has("train_metro_car") || assetLoader.has("train_metro_coach");
     if (!hasGLBTwo) {
-      // Repulsors under both cars
-      for (let carCenter of [frontCarZ, rearCarZ]) {
-        for (let zRel of [-carLength / 2 + 2.2, carLength / 2 - 2.2]) {
-          for (let x of [-0.95, 0.95]) {
-            const pod = new THREE.Mesh(this.geometries.thrusterPod, this.materials.carbonFrame);
-            pod.position.set(x, floatElevation + 0.05, carCenter + zRel);
-            group.add(pod);
-
-            const ring = new THREE.Mesh(this.geometries.thrusterRing, this.materials.repulsorPlasma);
-            ring.rotation.x = Math.PI / 2;
-            ring.position.set(x, floatElevation - 0.08, carCenter + zRel);
-            group.add(ring);
-
-            const flame = new THREE.Mesh(this.geometries.thrusterFlame, this.materials.repulsorPlasma);
-            flame.rotation.x = Math.PI;
-            flame.position.set(x, floatElevation - 0.35, carCenter + zRel);
-            group.add(flame);
-
-            const halo = new THREE.Mesh(this.geometries.thrusterHalo, this.materials.repulsorHalo);
-            halo.rotation.x = -Math.PI / 2;
-            halo.position.set(x, 0.04, carCenter + zRel);
-            group.add(halo);
-          }
-        }
-      }
-
       // Continuous Full-Length Rooftop Gratings
       const frontRoof = new THREE.Mesh(this.getTrainRoofGeo(carLength), trainMats.roof);
       frontRoof.position.set(0, totalTopY + 0.04, frontCarZ);
@@ -1149,6 +1178,7 @@ export class ObstacleFactory3D {
         targetHeight: bodyHeight
       });
       if (frontModel) {
+        this.applyThemeFinishToGlbTrain(frontModel, trainMats);
         frontModel.position.set(0, floatElevation, frontCarZ);
         group.add(frontModel);
       }
@@ -1192,6 +1222,7 @@ export class ObstacleFactory3D {
         targetHeight: bodyHeight
       });
       if (midModel) {
+        this.applyThemeFinishToGlbTrain(midModel, trainMats);
         midModel.position.set(0, floatElevation, midCarZ);
         group.add(midModel);
       }
@@ -1214,6 +1245,7 @@ export class ObstacleFactory3D {
         targetHeight: bodyHeight
       });
       if (rearModel) {
+        this.applyThemeFinishToGlbTrain(rearModel, trainMats);
         rearModel.position.set(0, floatElevation, rearCarZ);
         group.add(rearModel);
       }
@@ -1248,34 +1280,13 @@ export class ObstacleFactory3D {
       }
     }
 
+    // Attach glowing magnetic repulsor thrusters underneath all 3 cars (GLB + procedural)
+    for (let carCenter of [frontCarZ, midCarZ, rearCarZ]) {
+      this.addMaglevRepulsorBoosters(group, carCenter, carLength - 4.0, 2, floatElevation);
+    }
+
     const hasGLBThree = assetLoader.has("train_freight_locomotive") || assetLoader.has("train_container_wagon");
     if (!hasGLBThree) {
-      // Repulsors under all 3 cars
-      for (let carCenter of [frontCarZ, midCarZ, rearCarZ]) {
-        for (let zRel of [-carLength / 2 + 2.0, carLength / 2 - 2.0]) {
-          for (let x of [-0.95, 0.95]) {
-            const pod = new THREE.Mesh(this.geometries.thrusterPod, this.materials.carbonFrame);
-            pod.position.set(x, floatElevation + 0.05, carCenter + zRel);
-            group.add(pod);
-
-            const ring = new THREE.Mesh(this.geometries.thrusterRing, this.materials.repulsorPlasma);
-            ring.rotation.x = Math.PI / 2;
-            ring.position.set(x, floatElevation - 0.08, carCenter + zRel);
-            group.add(ring);
-
-            const flame = new THREE.Mesh(this.geometries.thrusterFlame, this.materials.repulsorPlasma);
-            flame.rotation.x = Math.PI;
-            flame.position.set(x, floatElevation - 0.35, carCenter + zRel);
-            group.add(flame);
-
-            const halo = new THREE.Mesh(this.geometries.thrusterHalo, this.materials.repulsorHalo);
-            halo.rotation.x = -Math.PI / 2;
-            halo.position.set(x, 0.04, carCenter + zRel);
-            group.add(halo);
-          }
-        }
-      }
-
       // Continuous Rooftop Gratings on all 3 cars
       for (let carCenter of [frontCarZ, midCarZ, rearCarZ]) {
         const roof = new THREE.Mesh(this.getTrainRoofGeo(carLength), trainMats.roof);

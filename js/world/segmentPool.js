@@ -5,12 +5,12 @@
  */
 
 import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js";
-import { CONFIG } from "../config.js?v=20261108_hardened_v84";
-import { ObstacleFactory3D } from "../models/obstacleModels.js?v=20261108_hardened_v84";
-import { CollectibleFactory3D } from "../models/collectibleModels.js?v=20261108_hardened_v84";
-import { BountyModelFactory } from "../models/bountyModels.js?v=20261108_hardened_v84";
-import { textureGen } from "./textureGenerator.js?v=20261108_hardened_v84";
-import { assetLoader } from "../models/assetLoader3D.js?v=20261108_hardened_v84";
+import { CONFIG } from "../config.js?v=20261109_landing_recovery_v85";
+import { ObstacleFactory3D } from "../models/obstacleModels.js?v=20261201_opt_v89";
+import { CollectibleFactory3D } from "../models/collectibleModels.js?v=20261127_real3d_v87";
+import { BountyModelFactory } from "../models/bountyModels.js?v=20261201_opt_v89";
+import { textureGen } from "./textureGenerator.js?v=20261109_landing_recovery_v85";
+import { assetLoader } from "../models/assetLoader3D.js?v=20261201_opt_v89";
 
 export class TrackSegmentPool3D {
   constructor(scene) {
@@ -170,8 +170,8 @@ export class TrackSegmentPool3D {
         metalness: 0.15
       }),
       complexGold: new THREE.MeshStandardMaterial({
-        color: 0xF59E0B,
-        roughness: 0.2,
+        color: 0xFFB800,
+        roughness: 0.18,
         metalness: 0.92
       }),
       complexWater: new THREE.MeshPhongMaterial({
@@ -192,10 +192,10 @@ export class TrackSegmentPool3D {
       complexBark: new THREE.MeshLambertMaterial({
         map: textureGen.getComplexBarkTexture()
       }),
-      complexLeaf1: new THREE.MeshLambertMaterial({ color: 0x1B4332 }),
-      complexLeaf2: new THREE.MeshLambertMaterial({ color: 0x2D6A4F }),
-      complexLeaf3: new THREE.MeshLambertMaterial({ color: 0x40916C }),
-      complexLeaf4: new THREE.MeshLambertMaterial({ color: 0x52B788 }),
+      complexLeaf1: new THREE.MeshLambertMaterial({ color: 0x059669 }),
+      complexLeaf2: new THREE.MeshLambertMaterial({ color: 0x10B981 }),
+      complexLeaf3: new THREE.MeshLambertMaterial({ color: 0x22C55E }),
+      complexLeaf4: new THREE.MeshLambertMaterial({ color: 0x4ADE80 }),
       complexCliff: new THREE.MeshStandardMaterial({
         color: 0xE2E8F0,
         roughness: 0.45,
@@ -434,25 +434,38 @@ export class TrackSegmentPool3D {
       this.freezeStatic(curb);
       chunkRoot.add(curb);
 
-      // 2. Cascading Terraced Waterfall & Cliff Reservoir
+      // 2. Cascading Terraced Waterfall & Cliff Reservoir (Blender 3D GLB when ready)
       const cliffX = side * 22.0;
       const cliffZ = length * 0.45;
 
-      const cliff = new THREE.Mesh(this.geometries.cliffLedge, this.materials.complexCliff);
-      cliff.position.set(cliffX, 8.0, cliffZ);
-      this.freezeStatic(cliff);
-      chunkRoot.add(cliff);
+      if (assetLoader.has("complex_cliff_terrace")) {
+        const terrace = assetLoader.createInstance("complex_cliff_terrace", {
+          targetHeight: 16.0,
+          rotationY: side === 1 ? Math.PI / 2 : -Math.PI / 2,
+          freezeStatic: true,
+          noCastShadow: true
+        });
+        if (terrace) {
+          terrace.position.set(side * (roadWidth / 2 + 11.2), 0, cliffZ);
+          chunkRoot.add(terrace);
+        }
+      } else {
+        const cliff = new THREE.Mesh(this.geometries.cliffLedge, this.materials.complexCliff);
+        cliff.position.set(cliffX, 8.0, cliffZ);
+        this.freezeStatic(cliff);
+        chunkRoot.add(cliff);
 
-      const shelf = new THREE.Mesh(this.geometries.cliffShelf, this.materials.complexColonnade);
-      shelf.position.set(cliffX - side * 2.0, 15.2, cliffZ);
-      this.freezeStatic(shelf);
-      chunkRoot.add(shelf);
+        const shelf = new THREE.Mesh(this.geometries.cliffShelf, this.materials.complexColonnade);
+        shelf.position.set(cliffX - side * 2.0, 15.2, cliffZ);
+        this.freezeStatic(shelf);
+        chunkRoot.add(shelf);
 
-      // Vertical Rushing Waterfall Curtain
-      const waterfall = new THREE.Mesh(this.geometries.waterfallCurtain, this.materials.complexWaterfall);
-      waterfall.position.set(side * (roadWidth / 2 + 9.8), 7.5, cliffZ);
-      waterfall.rotation.y = side === 1 ? -Math.PI / 2 : Math.PI / 2;
-      chunkRoot.add(waterfall);
+        // Vertical Rushing Waterfall Curtain
+        const waterfall = new THREE.Mesh(this.geometries.waterfallCurtain, this.materials.complexWaterfall);
+        waterfall.position.set(side * (roadWidth / 2 + 9.8), 7.5, cliffZ);
+        waterfall.rotation.y = side === 1 ? -Math.PI / 2 : Math.PI / 2;
+        chunkRoot.add(waterfall);
+      }
 
       // Splash & Expanding Mist Ring at Waterfall Plunge Point
       const mist = new THREE.Mesh(this.geometries.waterMistRing, this.materials.complexMist);
@@ -460,7 +473,7 @@ export class TrackSegmentPool3D {
       mist.position.set(side * (roadWidth / 2 + 9.8), 0.25, cliffZ);
       chunkRoot.add(mist);
 
-      // 3. Dense Realistic Utopian Forest Groves (Multi-layer foliage, varied species)
+      // 3. Dense Realistic Utopian Forest Groves (Sculpted Elysian & Cypress trees when ready)
       const treeConfigs = [
         { z: length * 0.10, xOff: 1.8, type: "broadleaf", height: 8.5, mat: this.materials.complexLeaf2 },
         { z: length * 0.32, xOff: 5.5, type: "pine", height: 13.0, mat: this.materials.complexLeaf1 },
@@ -468,52 +481,91 @@ export class TrackSegmentPool3D {
         { z: length * 0.88, xOff: 6.2, type: "flower", height: 7.8, mat: this.materials.complexLeaf4 }
       ];
 
+      const hasElysianTree = assetLoader.has("complex_elysian_tree");
+      const hasCypressTree = assetLoader.has("complex_cypress_tree");
+
       for (let t of treeConfigs) {
         const treeX = side * (roadWidth / 2 + 11.5 + t.xOff);
         const treeZ = t.z;
 
-        // Tree Trunk
-        const trunkGeo = t.type === "pine" ? this.geometries.treeTrunk2 : this.geometries.treeTrunk1;
-        const trunk = new THREE.Mesh(trunkGeo, this.materials.complexBark);
-        trunk.position.set(treeX, t.height * 0.45, treeZ);
-        trunk.castShadow = true;
-        this.freezeStatic(trunk);
-        chunkRoot.add(trunk);
-
-        // Foliage Canopy
-        if (t.type === "pine") {
-          for (let tier = 0; tier < 3; tier++) {
-            const cone = new THREE.Mesh(this.geometries.treeCanopyCone, t.mat);
-            cone.scale.set(1.0 - tier * 0.22, 1.0 - tier * 0.18, 1.0 - tier * 0.22);
-            cone.position.set(treeX, 7.5 + tier * 2.8, treeZ);
-            cone.castShadow = true;
-            this.freezeStatic(cone);
-            chunkRoot.add(cone);
+        const glbTreeKey = t.type === "pine" ? "complex_cypress_tree" : "complex_elysian_tree";
+        if ((t.type === "pine" && hasCypressTree) || (t.type !== "pine" && hasElysianTree)) {
+          const treeGlb = assetLoader.createInstance(glbTreeKey, {
+            targetHeight: t.height,
+            rotationY: (t.z * 0.37 + side * 1.1) % (Math.PI * 2),
+            freezeStatic: true,
+            noCastShadow: true
+          });
+          if (treeGlb) {
+            treeGlb.position.set(treeX, 0, treeZ);
+            chunkRoot.add(treeGlb);
           }
         } else {
-          const canopy = new THREE.Mesh(this.geometries.treeCanopySphere, t.mat);
-          canopy.scale.set(1.15, 0.95, 1.15);
-          canopy.position.set(treeX, t.height, treeZ);
-          canopy.castShadow = true;
-          this.freezeStatic(canopy);
-          chunkRoot.add(canopy);
+          // Tree Trunk
+          const trunkGeo = t.type === "pine" ? this.geometries.treeTrunk2 : this.geometries.treeTrunk1;
+          const trunk = new THREE.Mesh(trunkGeo, this.materials.complexBark);
+          trunk.position.set(treeX, t.height * 0.45, treeZ);
+          trunk.castShadow = true;
+          this.freezeStatic(trunk);
+          chunkRoot.add(trunk);
 
-          const subCanopy = new THREE.Mesh(this.geometries.treeCanopySphere, this.materials.complexLeaf3);
-          subCanopy.scale.set(0.8, 0.75, 0.8);
-          subCanopy.position.set(treeX + (side * 1.2), t.height + 1.2, treeZ + 0.8);
-          this.freezeStatic(subCanopy);
-          chunkRoot.add(subCanopy);
+          // Foliage Canopy
+          if (t.type === "pine") {
+            for (let tier = 0; tier < 3; tier++) {
+              const cone = new THREE.Mesh(this.geometries.treeCanopyCone, t.mat);
+              cone.scale.set(1.0 - tier * 0.22, 1.0 - tier * 0.18, 1.0 - tier * 0.22);
+              cone.position.set(treeX, 7.5 + tier * 2.8, treeZ);
+              cone.castShadow = true;
+              this.freezeStatic(cone);
+              chunkRoot.add(cone);
+            }
+          } else {
+            const canopy = new THREE.Mesh(this.geometries.treeCanopySphere, t.mat);
+            canopy.scale.set(1.15, 0.95, 1.15);
+            canopy.position.set(treeX, t.height, treeZ);
+            canopy.castShadow = true;
+            this.freezeStatic(canopy);
+            chunkRoot.add(canopy);
+
+            const subCanopy = new THREE.Mesh(this.geometries.treeCanopySphere, this.materials.complexLeaf3);
+            subCanopy.scale.set(0.8, 0.75, 0.8);
+            subCanopy.position.set(treeX + (side * 1.2), t.height + 1.2, treeZ + 0.8);
+            this.freezeStatic(subCanopy);
+            chunkRoot.add(subCanopy);
+          }
+
+          // Undergrowth bush at base
+          const bush = new THREE.Mesh(this.geometries.bushGeo, this.materials.complexLeaf4);
+          bush.position.set(treeX - side * 1.5, 0.8, treeZ + 1.2);
+          this.freezeStatic(bush);
+          chunkRoot.add(bush);
         }
-
-        // Undergrowth bush at base
-        const bush = new THREE.Mesh(this.geometries.bushGeo, this.materials.complexLeaf4);
-        bush.position.set(treeX - side * 1.5, 0.8, treeZ + 1.2);
-        this.freezeStatic(bush);
-        chunkRoot.add(bush);
       }
 
-      // 4. Futuristic Colonnaded Pavilions & Marble Arches Framing the Path
+      // 4. Futuristic Colonnaded Pavilions, Fountains & Monumental Sky Arches Framing the Path
+      if (side === 1 && assetLoader.has("complex_colonnade_arch")) {
+        const spanArch = assetLoader.createInstance("complex_colonnade_arch", {
+          targetWidth: 22.0,
+          freezeStatic: true
+        });
+        if (spanArch) {
+          spanArch.position.set(0, 0, 32.0);
+          chunkRoot.add(spanArch);
+        }
+      }
+      const hasFountain = assetLoader.has("complex_fountain_monument");
       for (let zOffset of [8.0, 32.0, 56.0]) {
+        if (hasFountain && zOffset === 8.0) {
+          const fountain = assetLoader.createInstance("complex_fountain_monument", {
+            targetHeight: 6.4,
+            freezeStatic: true
+          });
+          if (fountain) {
+            fountain.position.set(side * (roadWidth / 2 + 8.8), 0, zOffset);
+            chunkRoot.add(fountain);
+            continue;
+          }
+        }
         const pillarX = side * (roadWidth / 2 + 8.8);
         const pillar = new THREE.Mesh(this.geometries.colonnadePillar, this.materials.complexColonnade);
         pillar.position.set(pillarX, 7.0, zOffset);
@@ -539,110 +591,144 @@ export class TrackSegmentPool3D {
 
       if (archType === 0) {
         // ARCHETYPE 0: Multi-Tier Cargo Container Stacks
-        const containerMats = [this.materials.containerRust, this.materials.containerCyan, this.materials.containerYellow];
-        const numContainers = 4;
-        for (let c = 0; c < numContainers; c++) {
-          const cMat = containerMats[c % containerMats.length];
-          const cBox = new THREE.Mesh(this.geometries.container, cMat);
-          const tier = c < 2 ? c : 1.5;
-          const offsetX = side * (c * 1.6);
-          cBox.position.set(
-            posX + offsetX,
-            (tier * 4.2) + 1.8,
-            bZ + ((c % 2 === 0) ? -2.5 : 2.5)
-          );
-          cBox.rotation.y = (c % 2 === 0) ? 0.05 : -0.05;
-          this.freezeStatic(cBox);
-          chunkRoot.add(cBox);
+        if (assetLoader.has("arch_cargo_stack")) {
+          const cargoGlb = assetLoader.createInstance("arch_cargo_stack", {
+            targetWidth: 8.2,
+            rotationY: side > 0 ? -Math.PI / 2 : Math.PI / 2,
+            freezeStatic: true,
+            noCastShadow: true
+          });
+          if (cargoGlb) {
+            cargoGlb.position.set(posX + side * 3.2, 0, bZ);
+            chunkRoot.add(cargoGlb);
+          }
+        } else {
+          const containerMats = [this.materials.containerRust, this.materials.containerCyan, this.materials.containerYellow];
+          const numContainers = 4;
+          for (let c = 0; c < numContainers; c++) {
+            const cMat = containerMats[c % containerMats.length];
+            const cBox = new THREE.Mesh(this.geometries.container, cMat);
+            const tier = c < 2 ? c : 1.5;
+            const offsetX = side * (c * 1.6);
+            cBox.position.set(
+              posX + offsetX,
+              (tier * 4.2) + 1.8,
+              bZ + ((c % 2 === 0) ? -2.5 : 2.5)
+            );
+            cBox.rotation.y = (c % 2 === 0) ? 0.05 : -0.05;
+            this.freezeStatic(cBox);
+            chunkRoot.add(cBox);
+          }
         }
       } else if (archType === 1) {
-        // ARCHETYPE 1: Cantilevered Scrap Tin Shanty with Mounted AC Unit & Solar Dish
-        const bHeight = 10.0;
-        const mainShanty = new THREE.Mesh(this.geometries.shanty1, this.materials.shantyBuilding);
-        mainShanty.position.set(posX + side * 4.5, bHeight / 2 - 0.3, bZ);
-        this.freezeStatic(mainShanty);
-        chunkRoot.add(mainShanty);
+        // ARCHETYPE 1: Cantilevered Scrap Tin Shanty Bazaar House
+        if (assetLoader.has("arch_shanty_bazaar")) {
+          const bazaarGlb = assetLoader.createInstance("arch_shanty_bazaar", {
+            targetWidth: 8.6,
+            rotationY: side > 0 ? Math.PI / 2 : -Math.PI / 2,
+            freezeStatic: true,
+            noCastShadow: true
+          });
+          if (bazaarGlb) {
+            bazaarGlb.position.set(posX + side * 3.8, 0, bZ);
+            chunkRoot.add(bazaarGlb);
+          }
+        } else {
+          const bHeight = 10.0;
+          const mainShanty = new THREE.Mesh(this.geometries.shanty1, this.materials.shantyBuilding);
+          mainShanty.position.set(posX + side * 4.5, bHeight / 2 - 0.3, bZ);
+          this.freezeStatic(mainShanty);
+          chunkRoot.add(mainShanty);
 
-        // Grounding Foundation Footing (Anchors firmly into sand terrain)
-        const footing = new THREE.Mesh(this.geometries.shantyFooting1, this.materials.shantyFooting);
-        footing.position.set(mainShanty.position.x, 0.75, bZ);
-        this.freezeStatic(footing);
-        chunkRoot.add(footing);
+          const footing = new THREE.Mesh(this.geometries.shantyFooting1, this.materials.shantyFooting);
+          footing.position.set(mainShanty.position.x, 0.75, bZ);
+          this.freezeStatic(footing);
+          chunkRoot.add(footing);
 
-        const roof = new THREE.Mesh(this.geometries.roof1, this.materials.tinRoof);
-        roof.rotation.x = -Math.PI / 2;
-        roof.rotation.z = side * 0.18;
-        roof.position.set(mainShanty.position.x - (side * 0.8), bHeight + 0.1, bZ);
-        this.freezeStatic(roof);
-        chunkRoot.add(roof);
+          const roof = new THREE.Mesh(this.geometries.roof1, this.materials.tinRoof);
+          roof.rotation.x = -Math.PI / 2;
+          roof.rotation.z = side * 0.18;
+          roof.position.set(mainShanty.position.x - (side * 0.8), bHeight + 0.1, bZ);
+          this.freezeStatic(roof);
+          chunkRoot.add(roof);
 
-        // Solid Wall-Mounted AC Unit on Steel Shelf Bracket
-        const acGroup = new THREE.Group();
-        acGroup.position.set(posX - side * 0.2, bHeight * 0.65 - 0.3, bZ + 3.0);
+          const acGroup = new THREE.Group();
+          acGroup.position.set(posX - side * 0.2, bHeight * 0.65 - 0.3, bZ + 3.0);
 
-        const acUnit = new THREE.Mesh(this.geometries.acUnit, this.materials.scaffoldMat);
-        this.freezeStatic(acUnit);
-        acGroup.add(acUnit);
+          const acUnit = new THREE.Mesh(this.geometries.acUnit, this.materials.scaffoldMat);
+          this.freezeStatic(acUnit);
+          acGroup.add(acUnit);
 
-        const acShelf = new THREE.Mesh(this.geometries.acShelf, this.materials.bracketMat);
-        acShelf.position.y = -0.72;
-        this.freezeStatic(acShelf);
-        acGroup.add(acShelf);
+          const acShelf = new THREE.Mesh(this.geometries.acShelf, this.materials.bracketMat);
+          acShelf.position.y = -0.72;
+          this.freezeStatic(acShelf);
+          acGroup.add(acShelf);
 
-        for (let sx of [-0.6, 0.6]) {
-          const strut = new THREE.Mesh(this.geometries.acStrut, this.materials.bracketMat);
-          strut.rotation.z = side * 0.45;
-          strut.position.set(sx, -1.1, 0);
-          this.freezeStatic(strut);
-          acGroup.add(strut);
+          for (let sx of [-0.6, 0.6]) {
+            const strut = new THREE.Mesh(this.geometries.acStrut, this.materials.bracketMat);
+            strut.rotation.z = side * 0.45;
+            strut.position.set(sx, -1.1, 0);
+            this.freezeStatic(strut);
+            acGroup.add(strut);
+          }
+          this.freezeStatic(acGroup);
+          chunkRoot.add(acGroup);
+
+          const dish = new THREE.Mesh(this.geometries.dish, this.materials.dishMat);
+          dish.position.set(mainShanty.position.x, bHeight + 1.3, bZ - 3.0);
+          dish.rotation.x = 0.4;
+          dish.rotation.y = side > 0 ? -0.5 : 0.5;
+          this.freezeStatic(dish);
+          chunkRoot.add(dish);
+
+          const tarp = new THREE.Mesh(this.geometries.tarpGeo, this.materials.tarpMat);
+          tarp.rotation.x = -Math.PI / 3.2;
+          tarp.rotation.z = side * 0.12;
+          tarp.position.set(mainShanty.position.x - side * 1.8, bHeight * 0.42, bZ + 4.0);
+          this.freezeStatic(tarp);
+          chunkRoot.add(tarp);
+
+          const vent = new THREE.Mesh(this.geometries.ventDuct, this.materials.scaffoldMat);
+          vent.position.set(mainShanty.position.x + side * 1.4, bHeight + 0.9, bZ + 2.5);
+          vent.rotation.y = side > 0 ? 0.3 : Math.PI - 0.3;
+          this.freezeStatic(vent);
+          chunkRoot.add(vent);
         }
-        this.freezeStatic(acGroup);
-        chunkRoot.add(acGroup);
-
-        const dish = new THREE.Mesh(this.geometries.dish, this.materials.dishMat);
-        dish.position.set(mainShanty.position.x, bHeight + 1.3, bZ - 3.0);
-        dish.rotation.x = 0.4;
-        dish.rotation.y = side > 0 ? -0.5 : 0.5;
-        this.freezeStatic(dish);
-        chunkRoot.add(dish);
-
-        // Hanging Canvas Sunshade Burlap Tarp
-        const tarp = new THREE.Mesh(this.geometries.tarpGeo, this.materials.tarpMat);
-        tarp.rotation.x = -Math.PI / 3.2;
-        tarp.rotation.z = side * 0.12;
-        tarp.position.set(mainShanty.position.x - side * 1.8, bHeight * 0.42, bZ + 4.0);
-        this.freezeStatic(tarp);
-        chunkRoot.add(tarp);
-
-        // Industrial Rooftop Ventilation Duct Elbow
-        const vent = new THREE.Mesh(this.geometries.ventDuct, this.materials.scaffoldMat);
-        vent.position.set(mainShanty.position.x + side * 1.4, bHeight + 0.9, bZ + 2.5);
-        vent.rotation.y = side > 0 ? 0.3 : Math.PI - 0.3;
-        this.freezeStatic(vent);
-        chunkRoot.add(vent);
       } else if (archType === 2) {
         // ARCHETYPE 2: Multi-Tier Scrap Tower with Solid Truss-Mounted Neon Billboard
         const bHeight = 18.0;
-        const tower = new THREE.Mesh(this.geometries.shanty2, this.materials.shantyBuilding);
-        tower.position.set(posX + side * 5.0, bHeight / 2 - 0.3, bZ);
-        this.freezeStatic(tower);
-        chunkRoot.add(tower);
+        if (assetLoader.has("arch_salvage_tower")) {
+          const towerGlb = assetLoader.createInstance("arch_salvage_tower", {
+            targetHeight: 15.5,
+            rotationY: side > 0 ? Math.PI / 2 : -Math.PI / 2,
+            freezeStatic: true,
+            noCastShadow: true
+          });
+          if (towerGlb) {
+            towerGlb.position.set(posX + side * 4.5, 0, bZ);
+            chunkRoot.add(towerGlb);
+          }
+        } else {
+          const tower = new THREE.Mesh(this.geometries.shanty2, this.materials.shantyBuilding);
+          tower.position.set(posX + side * 5.0, bHeight / 2 - 0.3, bZ);
+          this.freezeStatic(tower);
+          chunkRoot.add(tower);
 
-        // Grounding Foundation Footing
-        const footing = new THREE.Mesh(this.geometries.shantyFooting2, this.materials.shantyFooting);
-        footing.position.set(tower.position.x, 0.75, bZ);
-        this.freezeStatic(footing);
-        chunkRoot.add(footing);
+          const footing = new THREE.Mesh(this.geometries.shantyFooting2, this.materials.shantyFooting);
+          footing.position.set(tower.position.x, 0.75, bZ);
+          this.freezeStatic(footing);
+          chunkRoot.add(footing);
 
-        const mast = new THREE.Mesh(this.geometries.mast, this.materials.scaffoldMat);
-        mast.position.set(tower.position.x, bHeight + 6.7, bZ);
-        this.freezeStatic(mast);
-        chunkRoot.add(mast);
+          const mast = new THREE.Mesh(this.geometries.mast, this.materials.scaffoldMat);
+          mast.position.set(tower.position.x, bHeight + 6.7, bZ);
+          this.freezeStatic(mast);
+          chunkRoot.add(mast);
 
-        const beacon = new THREE.Mesh(this.geometries.beacon, this.materials.beaconMat);
-        beacon.position.set(mast.position.x, bHeight + 13.9, mast.position.z);
-        this.freezeStatic(beacon);
-        chunkRoot.add(beacon);
+          const beacon = new THREE.Mesh(this.geometries.beacon, this.materials.beaconMat);
+          beacon.position.set(mast.position.x, bHeight + 13.9, mast.position.z);
+          this.freezeStatic(beacon);
+          chunkRoot.add(beacon);
+        }
 
         // Truss-Mounted Signboard projecting from the wall
         const signGroup = new THREE.Group();
@@ -718,28 +804,39 @@ export class TrackSegmentPool3D {
       } else {
         // ARCHETYPE 4: Overhead Industrial Gantry Crane Superstructure
         if (side === 1) {
-          const gantryGroup = new THREE.Group();
-          gantryGroup.position.set(0, 0, bZ);
+          if (assetLoader.has("arch_overhead_gantry")) {
+            const gantryGlb = assetLoader.createInstance("arch_overhead_gantry", {
+              targetWidth: 26.0,
+              freezeStatic: true
+            });
+            if (gantryGlb) {
+              gantryGlb.position.set(0, 0, bZ);
+              chunkRoot.add(gantryGlb);
+            }
+          } else {
+            const gantryGroup = new THREE.Group();
+            gantryGroup.position.set(0, 0, bZ);
 
-          for (let gx of [-14.5, 14.5]) {
-            const pillar = new THREE.Mesh(this.geometries.gantryPillar, this.materials.gantryFrame);
-            pillar.position.set(gx, 7.5, 0);
-            this.freezeStatic(pillar);
-            gantryGroup.add(pillar);
+            for (let gx of [-14.5, 14.5]) {
+              const pillar = new THREE.Mesh(this.geometries.gantryPillar, this.materials.gantryFrame);
+              pillar.position.set(gx, 7.5, 0);
+              this.freezeStatic(pillar);
+              gantryGroup.add(pillar);
+            }
+
+            const topBeam = new THREE.Mesh(this.geometries.gantryTop, this.materials.gantryFrame);
+            topBeam.position.set(0, 15.2, 0);
+            this.freezeStatic(topBeam);
+            gantryGroup.add(topBeam);
+
+            const hazard = new THREE.Mesh(this.geometries.beacon, this.materials.hazardStripe);
+            hazard.position.set(0, 13.9, 0);
+            this.freezeStatic(hazard);
+            gantryGroup.add(hazard);
+
+            this.freezeStatic(gantryGroup);
+            chunkRoot.add(gantryGroup);
           }
-
-          const topBeam = new THREE.Mesh(this.geometries.gantryTop, this.materials.gantryFrame);
-          topBeam.position.set(0, 15.2, 0);
-          this.freezeStatic(topBeam);
-          gantryGroup.add(topBeam);
-
-          const hazard = new THREE.Mesh(this.geometries.beacon, this.materials.hazardStripe);
-          hazard.position.set(0, 13.9, 0);
-          this.freezeStatic(hazard);
-          gantryGroup.add(hazard);
-
-          this.freezeStatic(gantryGroup);
-          chunkRoot.add(gantryGroup);
         }
       }
     }
@@ -818,7 +915,9 @@ export class TrackSegmentPool3D {
       if (assetLoader.has("env_diesel_generator") && Math.random() > 0.45) {
         const gen = assetLoader.createInstance("env_diesel_generator", {
           targetWidth: 3.2,
-          targetHeight: 2.2
+          targetHeight: 2.2,
+          freezeStatic: true,
+          noCastShadow: true
         });
         if (gen) {
           gen.position.set(side * (21.0 + Math.random() * 4.0), 0, duneZ - 8);
@@ -831,7 +930,9 @@ export class TrackSegmentPool3D {
       // E2: Transmission Antenna in outer communications corridor
       if (assetLoader.has("env_transmission_antenna") && Math.random() > 0.5) {
         const ant = assetLoader.createInstance("env_transmission_antenna", {
-          targetHeight: 8.5
+          targetHeight: 8.5,
+          freezeStatic: true,
+          noCastShadow: true
         });
         if (ant) {
           ant.position.set(side * (28.0 + Math.random() * 6.0), 0, duneZ + 6);
@@ -843,7 +944,9 @@ export class TrackSegmentPool3D {
       // E3: Massive Broadcast Tower in mid-distance
       if (assetLoader.has("env_broadcast_tower") && Math.random() > 0.7) {
         const tower = assetLoader.createInstance("env_broadcast_tower", {
-          targetHeight: 32.0
+          targetHeight: 32.0,
+          freezeStatic: true,
+          noCastShadow: true
         });
         if (tower) {
           tower.position.set(side * (60.0 + Math.random() * 15.0), 0, duneZ);
@@ -857,7 +960,9 @@ export class TrackSegmentPool3D {
       if (assetLoader.has(stationKey) && Math.random() > 0.65) {
         const station = assetLoader.createInstance(stationKey, {
           targetWidth: 26.0,
-          targetHeight: 18.0
+          targetHeight: 18.0,
+          freezeStatic: true,
+          noCastShadow: true
         });
         if (station) {
           station.position.set(side * (85.0 + Math.random() * 20.0), 0, duneZ + 15);
@@ -1720,25 +1825,34 @@ export class TrackSegmentPool3D {
     for (let c = 0; c < this.activeChunks.length; c++) {
       const chunk = this.activeChunks[c];
       const inFrustum = (chunk.endZ >= playerZ - 10 && chunk.startZ <= playerZ + 80);
+      const syncVis = (chunk._visJetpack !== isJetpack);
 
-      const groundList = chunk.groundCollectibles;
-      for (let i = 0; i < groundList.length; i++) {
-        const item = groundList[i];
-        if (!item.userData.collected) {
-          item.visible = !isJetpack;
-          if (inFrustum && !isJetpack) {
-            item.rotation.y = time * 2.2;
+      // Skip offscreen chunks once their initial jetpack/ground visibility is synced
+      if (!inFrustum && !syncVis) continue;
+      if (syncVis) chunk._visJetpack = isJetpack;
+
+      if (!isJetpack || syncVis) {
+        const groundList = chunk.groundCollectibles;
+        for (let i = 0; i < groundList.length; i++) {
+          const item = groundList[i];
+          if (!item.userData.collected) {
+            if (syncVis) item.visible = !isJetpack;
+            if (inFrustum && !isJetpack) {
+              item.rotation.y = time * 2.2;
+            }
           }
         }
       }
 
-      const skyList = chunk.skyCollectibles;
-      for (let i = 0; i < skyList.length; i++) {
-        const item = skyList[i];
-        if (!item.userData.collected) {
-          item.visible = isJetpack;
-          if (inFrustum && isJetpack) {
-            item.rotation.y = time * 2.5;
+      if (isJetpack || syncVis) {
+        const skyList = chunk.skyCollectibles;
+        for (let i = 0; i < skyList.length; i++) {
+          const item = skyList[i];
+          if (!item.userData.collected) {
+            if (syncVis) item.visible = isJetpack;
+            if (inFrustum && isJetpack) {
+              item.rotation.y = time * 2.5;
+            }
           }
         }
       }
@@ -1767,6 +1881,7 @@ export class TrackSegmentPool3D {
   setJetpackVisibility(isJetpack) {
     for (let c = 0; c < this.activeChunks.length; c++) {
       const chunk = this.activeChunks[c];
+      chunk._visJetpack = isJetpack;
       const groundList = chunk.groundCollectibles;
       for (let i = 0; i < groundList.length; i++) {
         const item = groundList[i];
