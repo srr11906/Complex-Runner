@@ -5,8 +5,8 @@
 
 import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js";
 import { CONFIG } from "../config.js?v=20261109_landing_recovery_v85";
-import { textureGen } from "../world/textureGenerator.js?v=20261109_landing_recovery_v85";
-import { assetLoader } from "./assetLoader3D.js?v=20261201_opt_v89";
+import { textureGen } from "../world/textureGenerator.js?v=20261207_rich_v94";
+import { assetLoader } from "./assetLoader3D.js?v=20261207_rich_v94";
 
 export class ObstacleFactory3D {
   constructor() {
@@ -23,55 +23,55 @@ export class ObstacleFactory3D {
         roughness: 0.28,
         metalness: 0.85
       }),
-      // 6 Distinct Luxury Train Materials for The Complex (Rich, High-Gloss, High-Contrast)
+      // 6 Distinct Luxury Glossy High-Contrast Train Materials for The Complex (Jewel-Tone + Rich Cream + 24K Gold accents)
       complexTrains: [
         {
-          name: "pearl_cream",
-          body: new THREE.MeshStandardMaterial({ color: 0xFDFBF7, roughness: 0.16, metalness: 0.88 }),
-          trim: new THREE.MeshStandardMaterial({ color: 0xF59E0B, roughness: 0.20, metalness: 0.95 }),
-          roof: new THREE.MeshStandardMaterial({ color: 0xE2E8F0, roughness: 0.22, metalness: 0.80 }),
+          name: "royal_obsidian_gold",
+          body: new THREE.MeshStandardMaterial({ color: 0x0B1324, roughness: 0.18, metalness: 0.85 }),
+          trim: new THREE.MeshStandardMaterial({ color: 0xFFB800, roughness: 0.18, metalness: 0.92 }),
+          roof: new THREE.MeshStandardMaterial({ color: 0x1E293B, roughness: 0.24, metalness: 0.78 }),
           window: new THREE.MeshBasicMaterial({ color: 0x00E5FF })
         },
         {
-          name: "royal_obsidian",
-          body: new THREE.MeshStandardMaterial({ color: 0x0B0F17, roughness: 0.12, metalness: 0.96 }),
-          trim: new THREE.MeshStandardMaterial({ color: 0xFBBF24, roughness: 0.18, metalness: 0.95 }),
-          roof: new THREE.MeshStandardMaterial({ color: 0x1E293B, roughness: 0.22, metalness: 0.85 }),
+          name: "sapphire_cream",
+          body: new THREE.MeshStandardMaterial({ color: 0x1D4ED8, roughness: 0.18, metalness: 0.78 }),
+          trim: new THREE.MeshStandardMaterial({ color: 0xF7E7C4, roughness: 0.22, metalness: 0.65 }),
+          roof: new THREE.MeshStandardMaterial({ color: 0x172554, roughness: 0.24, metalness: 0.76 }),
           window: new THREE.MeshBasicMaterial({ color: 0x38BDF8 })
         },
         {
-          name: "electric_aqua",
-          body: new THREE.MeshStandardMaterial({ color: 0x06B6D4, roughness: 0.14, metalness: 0.90 }),
-          trim: new THREE.MeshStandardMaterial({ color: 0xF1F5F9, roughness: 0.16, metalness: 0.95 }),
-          roof: new THREE.MeshStandardMaterial({ color: 0xCBD5E1, roughness: 0.20, metalness: 0.82 }),
-          window: new THREE.MeshBasicMaterial({ color: 0xFFFFFF })
-        },
-        {
           name: "imperial_ruby",
-          body: new THREE.MeshStandardMaterial({ color: 0x9F1239, roughness: 0.16, metalness: 0.85 }),
-          trim: new THREE.MeshStandardMaterial({ color: 0xFBBF24, roughness: 0.18, metalness: 0.95 }),
-          roof: new THREE.MeshStandardMaterial({ color: 0x4C0519, roughness: 0.25, metalness: 0.78 }),
+          body: new THREE.MeshStandardMaterial({ color: 0xBE123C, roughness: 0.18, metalness: 0.78 }),
+          trim: new THREE.MeshStandardMaterial({ color: 0xFBBF24, roughness: 0.18, metalness: 0.92 }),
+          roof: new THREE.MeshStandardMaterial({ color: 0x4C0519, roughness: 0.26, metalness: 0.75 }),
           window: new THREE.MeshBasicMaterial({ color: 0xFDE047 })
         },
         {
-          name: "solar_amber",
-          body: new THREE.MeshStandardMaterial({ color: 0xD97706, roughness: 0.15, metalness: 0.88 }),
-          trim: new THREE.MeshStandardMaterial({ color: 0x0F172A, roughness: 0.20, metalness: 0.92 }),
-          roof: new THREE.MeshStandardMaterial({ color: 0x78350F, roughness: 0.25, metalness: 0.78 }),
+          name: "cream_sovereign",
+          body: new THREE.MeshStandardMaterial({ color: 0xEAD4A8, roughness: 0.24, metalness: 0.55 }),
+          trim: new THREE.MeshStandardMaterial({ color: 0x1E3A8A, roughness: 0.22, metalness: 0.82 }),
+          roof: new THREE.MeshStandardMaterial({ color: 0x1E293B, roughness: 0.26, metalness: 0.78 }),
           window: new THREE.MeshBasicMaterial({ color: 0x00E5FF })
         },
         {
-          name: "emerald_jade",
-          body: new THREE.MeshStandardMaterial({ color: 0x047857, roughness: 0.15, metalness: 0.88 }),
-          trim: new THREE.MeshStandardMaterial({ color: 0xFDE68A, roughness: 0.18, metalness: 0.95 }),
-          roof: new THREE.MeshStandardMaterial({ color: 0x064E3B, roughness: 0.25, metalness: 0.78 }),
+          name: "emerald_luxe",
+          body: new THREE.MeshStandardMaterial({ color: 0x047857, roughness: 0.18, metalness: 0.78 }),
+          trim: new THREE.MeshStandardMaterial({ color: 0xF7E7C4, roughness: 0.22, metalness: 0.68 }),
+          roof: new THREE.MeshStandardMaterial({ color: 0x022C22, roughness: 0.26, metalness: 0.75 }),
           window: new THREE.MeshBasicMaterial({ color: 0x6EE7B7 })
+        },
+        {
+          name: "cobalt_aqua",
+          body: new THREE.MeshStandardMaterial({ color: 0x0284C7, roughness: 0.18, metalness: 0.82 }),
+          trim: new THREE.MeshStandardMaterial({ color: 0xFFB800, roughness: 0.18, metalness: 0.92 }),
+          roof: new THREE.MeshStandardMaterial({ color: 0x0F172A, roughness: 0.24, metalness: 0.78 }),
+          window: new THREE.MeshBasicMaterial({ color: 0xFFFFFF })
         }
       ],
       complexRampSurface: new THREE.MeshStandardMaterial({
-        color: 0xE2E8F0,
-        roughness: 0.20,
-        metalness: 0.88,
+        color: 0x1D4ED8,
+        roughness: 0.22,
+        metalness: 0.78,
         side: THREE.DoubleSide
       }),
       grillMat: new THREE.MeshStandardMaterial({
@@ -111,6 +111,11 @@ export class ObstacleFactory3D {
         color: 0x00E5FF,
         transparent: true,
         opacity: 0.88
+      }),
+      gateLaserBeam: new THREE.MeshBasicMaterial({
+        color: 0x00E5FF,
+        transparent: true,
+        opacity: 0.90
       }),
       carbonFrame: new THREE.MeshStandardMaterial({
         color: 0x0F172A,
@@ -461,6 +466,10 @@ export class ObstacleFactory3D {
 
   setTheme(theme = "wasteland") {
     this.currentTheme = theme;
+    const isComplex = theme === "complex" || theme === "complex_beta";
+    if (this.materials.gateLaserBeam) {
+      this.materials.gateLaserBeam.color.setHex(isComplex ? 0xFF2A5F : 0x00E5FF);
+    }
   }
 
   getNextTrainMaterialSet() {
@@ -529,36 +538,96 @@ export class ObstacleFactory3D {
   }
 
   applyThemeFinishToGlbTrain(model, trainMats) {
-    if (!model || this.currentTheme !== "complex" || !trainMats) return;
+    if (!model || (this.currentTheme !== "complex" && this.currentTheme !== "complex_beta") || !trainMats) return;
     const bodyCol = trainMats.body && trainMats.body.color ? trainMats.body.color : null;
     const trimCol = trainMats.trim && trainMats.trim.color ? trainMats.trim.color : null;
+    const roofCol = trainMats.roof && trainMats.roof.color ? trainMats.roof.color : null;
     if (!this._complexTrainMatCache) {
       this._complexTrainMatCache = new Map();
     }
-    if (!this._whiteColorScratch) {
-      this._whiteColorScratch = new THREE.Color(0xFFFFFF);
-    }
     const bodyHex = bodyCol ? bodyCol.getHex() : 0;
     const trimHex = trimCol ? trimCol.getHex() : 0;
+    const roofHex = roofCol ? roofCol.getHex() : 0;
 
     model.traverse((child) => {
       if (!child.isMesh || !child.material) return;
       const mName = child.material.name || "";
-      if (!mName.includes("PrimaryHull") && !mName.includes("TrimAccent")) return;
-      const cacheKey = `${child.material.uuid}_${bodyHex}_${trimHex}`;
+      const isHull = mName.includes("PrimaryHull");
+      const isTrim = mName.includes("TrimAccent");
+      const isRoof = mName.includes("RoofWalk");
+      const isChassis = mName.includes("DarkChassis");
+      if (!isHull && !isTrim && !isRoof && !isChassis) return;
+
+      const cacheKey = `${child.material.uuid}_${bodyHex}_${trimHex}_${roofHex}`;
       let cloned = this._complexTrainMatCache.get(cacheKey);
       if (!cloned) {
         cloned = child.material.clone();
-        if (mName.includes("PrimaryHull") && bodyCol) {
-          cloned.color.copy(bodyCol).lerp(this._whiteColorScratch, 0.18);
-          cloned.metalness = 0.72;
-          cloned.roughness = 0.22;
-        } else if (mName.includes("TrimAccent") && trimCol) {
+        if (isHull && bodyCol) {
+          cloned.color.copy(bodyCol);
+          cloned.metalness = trainMats.body.metalness !== undefined ? trainMats.body.metalness : 0.45;
+          cloned.roughness = trainMats.body.roughness !== undefined ? trainMats.body.roughness : 0.30;
+        } else if (isTrim && trimCol) {
           cloned.color.copy(trimCol);
-          cloned.metalness = 0.88;
-          cloned.roughness = 0.20;
+          cloned.metalness = trainMats.trim.metalness !== undefined ? trainMats.trim.metalness : 0.65;
+          cloned.roughness = trainMats.trim.roughness !== undefined ? trainMats.trim.roughness : 0.28;
+        } else if (isRoof && roofCol) {
+          cloned.color.copy(roofCol);
+          cloned.metalness = 0.55;
+          cloned.roughness = 0.35;
+        } else if (isChassis) {
+          cloned.color.setHex(0x1E293B);
+          cloned.metalness = 0.72;
+          cloned.roughness = 0.38;
         }
         this._complexTrainMatCache.set(cacheKey, cloned);
+      }
+      child.material = cloned;
+    });
+  }
+
+  applyThemeFinishToGlbBarrier(model, variant) {
+    if (!model || (this.currentTheme !== "complex" && this.currentTheme !== "complex_beta")) return;
+    if (!this._complexBarrierMatCache) {
+      this._complexBarrierMatCache = new Map();
+    }
+
+    const paletteMap = {
+      hurdle: { hull: 0xDC2626, chassis: 0x0F172A, trim: 0xF2DFBA, emissive: 0xFBBF24 },
+      gate: { hull: 0x1E3A8A, chassis: 0x0F172A, trim: 0xF2DFBA, emissive: 0xFF2A5F },
+      blocker: { hull: 0x991B1B, chassis: 0x0F172A, trim: 0xF2DFBA, emissive: 0xFF3B30 }
+    };
+    const pal = paletteMap[variant] || paletteMap.hurdle;
+
+    model.traverse((child) => {
+      if (!child.isMesh || !child.material) return;
+      const mName = child.material.name || "";
+      const isHull = mName.includes("PrimaryHull");
+      const isChassis = mName.includes("DarkChassis");
+      const isTrim = mName.includes("TrimAccent");
+      const isEmissive = mName.includes("Emissive");
+      if (!isHull && !isChassis && !isTrim && !isEmissive) return;
+
+      const cacheKey = `${variant}_${child.material.uuid}`;
+      let cloned = this._complexBarrierMatCache.get(cacheKey);
+      if (!cloned) {
+        cloned = child.material.clone();
+        if (isHull) {
+          cloned.color.setHex(pal.hull);
+          cloned.metalness = 0.38;
+          cloned.roughness = 0.34;
+        } else if (isChassis) {
+          cloned.color.setHex(pal.chassis);
+          cloned.metalness = 0.65;
+          cloned.roughness = 0.38;
+        } else if (isTrim) {
+          cloned.color.setHex(pal.trim);
+          cloned.metalness = 0.42;
+          cloned.roughness = 0.32;
+        } else if (isEmissive) {
+          cloned.color.setHex(pal.emissive);
+          if (cloned.emissive) cloned.emissive.setHex(pal.emissive);
+        }
+        this._complexBarrierMatCache.set(cacheKey, cloned);
       }
       child.material = cloned;
     });
@@ -897,6 +966,7 @@ export class ObstacleFactory3D {
         targetHeight: height
       });
       if (gateModel) {
+        this.applyThemeFinishToGlbBarrier(gateModel, "gate");
         gateModel.position.set(0, 0, 0);
         group.add(gateModel);
       }
@@ -935,7 +1005,7 @@ export class ObstacleFactory3D {
 
     // 3. Dense Electrified High-Voltage Lasers (y = 1.45 to 2.65m, leaving 0-1.25m free for slide)
     for (let beamY of [1.45, 2.05, 2.65]) {
-      const laser = new THREE.Mesh(this.geometries.gateLaser, this.materials.plasmaBeam);
+      const laser = new THREE.Mesh(this.geometries.gateLaser, this.materials.gateLaserBeam);
       laser.rotation.z = Math.PI / 2;
       laser.position.set(0, beamY, 0);
       group.add(laser);
@@ -970,6 +1040,7 @@ export class ObstacleFactory3D {
         clampLaneWidth: true
       });
       if (hurdleModel) {
+        this.applyThemeFinishToGlbBarrier(hurdleModel, "hurdle");
         hurdleModel.position.set(0, 0, 0);
         group.add(hurdleModel);
       }
@@ -1063,6 +1134,7 @@ export class ObstacleFactory3D {
         clampLaneWidth: true
       });
       if (blockerModel) {
+        this.applyThemeFinishToGlbBarrier(blockerModel, "blocker");
         blockerModel.position.set(0, 0, 0);
         group.add(blockerModel);
       }

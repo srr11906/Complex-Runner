@@ -5,8 +5,8 @@
 
 import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js";
 import { CONFIG } from "./config.js?v=20261108_sky_ascent_v81";
-import { BhairavaModel } from "./models/bhairavaModel.js?v=20261201_opt_v89";
-import { BujjiModel } from "./models/bujjiModel.js?v=20261201_opt_v89";
+import { BhairavaModel } from "./models/bhairavaModel.js?v=20261207_rich_v94";
+import { BujjiModel } from "./models/bujjiModel.js?v=20261207_rich_v94";
 
 export class Player3D {
   constructor(scene) {
@@ -169,6 +169,7 @@ export class Player3D {
     // -------------------------------------------------------------------------
     const sparkCount = 42;
     this._sparkMaxCount = sparkCount;
+    this._hasActiveSparks = false;
     this._sparkGeo = new THREE.BufferGeometry();
     this._sparkPositions = new Float32Array(sparkCount * 3);
     this._sparkColors = new Float32Array(sparkCount * 3);
@@ -741,72 +742,78 @@ export class Player3D {
     // 8. Ground Friction Slide Sparks & Dust Emitter (Subway Surfers signature kinetic fx)
     if (this._sparkLifetimes) {
       const isSlidingOnGround = this.state === "sliding" && this.isGrounded && !this.hasJetpack;
-      let sparksUpdated = false;
+      if (isSlidingOnGround || this._hasActiveSparks) {
+        let sparksUpdated = false;
+        let anyAlive = false;
 
-      if (isSlidingOnGround) {
-        // Emit 2-3 sparks per frame
-        const emitCount = Math.min(3, Math.floor(Math.random() * 3) + 1);
-        for (let e = 0; e < emitCount; e++) {
-          for (let i = 0; i < this._sparkMaxCount; i++) {
+        if (isSlidingOnGround) {
+          // Emit 2-3 sparks per frame
+          const emitCount = Math.min(3, Math.floor(Math.random() * 3) + 1);
+          for (let e = 0; e < emitCount; e++) {
+            for (let i = 0; i < this._sparkMaxCount; i++) {
+              if (this._sparkLifetimes[i] <= 0) {
+                const footSide = Math.random() > 0.5 ? 0.15 : -0.15;
+                this._sparkPositions[i * 3] = this.position.x + footSide + (Math.random() - 0.5) * 0.08;
+                this._sparkPositions[i * 3 + 1] = targetGroundY + 0.04 + Math.random() * 0.04;
+                this._sparkPositions[i * 3 + 2] = this.position.z - 0.28 - Math.random() * 0.25;
+
+                this._sparkVelocities[i * 3] = (Math.random() - 0.5) * 2.2 + (this.turnDirection * 0.8);
+                this._sparkVelocities[i * 3 + 1] = Math.random() * 2.4 + 0.6;
+                this._sparkVelocities[i * 3 + 2] = -currentSpeed * 0.42 - Math.random() * 3.5;
+
+                const duration = 0.20 + Math.random() * 0.14;
+                this._sparkLifetimes[i] = duration;
+                this._sparkMaxLife[i] = duration;
+                this._hasActiveSparks = true;
+
+                // High-voltage friction color (Amber Gold to Hot White)
+                const hot = Math.random();
+                this._sparkColors[i * 3] = 1.0;
+                this._sparkColors[i * 3 + 1] = 0.65 + hot * 0.32;
+                this._sparkColors[i * 3 + 2] = 0.15 + hot * 0.65;
+                break;
+              }
+            }
+          }
+        }
+
+        // Physics integration for active sparks
+        for (let i = 0; i < this._sparkMaxCount; i++) {
+          if (this._sparkLifetimes[i] > 0) {
+            sparksUpdated = true;
+            this._sparkLifetimes[i] -= dt;
+
             if (this._sparkLifetimes[i] <= 0) {
-              const footSide = Math.random() > 0.5 ? 0.15 : -0.15;
-              this._sparkPositions[i * 3] = this.position.x + footSide + (Math.random() - 0.5) * 0.08;
-              this._sparkPositions[i * 3 + 1] = targetGroundY + 0.04 + Math.random() * 0.04;
-              this._sparkPositions[i * 3 + 2] = this.position.z - 0.28 - Math.random() * 0.25;
+              this._sparkPositions[i * 3 + 1] = -999;
+            } else {
+              anyAlive = true;
+              this._sparkPositions[i * 3] += this._sparkVelocities[i * 3] * dt;
+              this._sparkPositions[i * 3 + 1] += this._sparkVelocities[i * 3 + 1] * dt;
+              this._sparkPositions[i * 3 + 2] += this._sparkVelocities[i * 3 + 2] * dt;
 
-              this._sparkVelocities[i * 3] = (Math.random() - 0.5) * 2.2 + (this.turnDirection * 0.8);
-              this._sparkVelocities[i * 3 + 1] = Math.random() * 2.4 + 0.6;
-              this._sparkVelocities[i * 3 + 2] = -currentSpeed * 0.42 - Math.random() * 3.5;
+              // Gravity
+              this._sparkVelocities[i * 3 + 1] -= 15.0 * dt;
 
-              const duration = 0.20 + Math.random() * 0.14;
-              this._sparkLifetimes[i] = duration;
-              this._sparkMaxLife[i] = duration;
+              // Ground collision bounce
+              if (this._sparkPositions[i * 3 + 1] <= targetGroundY + 0.02) {
+                this._sparkPositions[i * 3 + 1] = targetGroundY + 0.02;
+                this._sparkVelocities[i * 3 + 1] = -this._sparkVelocities[i * 3 + 1] * 0.35;
+              }
 
-              // High-voltage friction color (Amber Gold to Hot White)
-              const hot = Math.random();
-              this._sparkColors[i * 3] = 1.0;
-              this._sparkColors[i * 3 + 1] = 0.65 + hot * 0.32;
-              this._sparkColors[i * 3 + 2] = 0.15 + hot * 0.65;
-              break;
+              // Fade intensity
+              const lifeRatio = Math.max(0, this._sparkLifetimes[i] / this._sparkMaxLife[i]);
+              this._sparkColors[i * 3] = lifeRatio;
+              this._sparkColors[i * 3 + 1] = lifeRatio * 0.72;
+              this._sparkColors[i * 3 + 2] = lifeRatio * 0.3;
             }
           }
         }
-      }
 
-      // Physics integration for active sparks
-      for (let i = 0; i < this._sparkMaxCount; i++) {
-        if (this._sparkLifetimes[i] > 0) {
-          sparksUpdated = true;
-          this._sparkLifetimes[i] -= dt;
-
-          if (this._sparkLifetimes[i] <= 0) {
-            this._sparkPositions[i * 3 + 1] = -999;
-          } else {
-            this._sparkPositions[i * 3] += this._sparkVelocities[i * 3] * dt;
-            this._sparkPositions[i * 3 + 1] += this._sparkVelocities[i * 3 + 1] * dt;
-            this._sparkPositions[i * 3 + 2] += this._sparkVelocities[i * 3 + 2] * dt;
-
-            // Gravity
-            this._sparkVelocities[i * 3 + 1] -= 15.0 * dt;
-
-            // Ground collision bounce
-            if (this._sparkPositions[i * 3 + 1] <= targetGroundY + 0.02) {
-              this._sparkPositions[i * 3 + 1] = targetGroundY + 0.02;
-              this._sparkVelocities[i * 3 + 1] = -this._sparkVelocities[i * 3 + 1] * 0.35;
-            }
-
-            // Fade intensity
-            const lifeRatio = Math.max(0, this._sparkLifetimes[i] / this._sparkMaxLife[i]);
-            this._sparkColors[i * 3] = lifeRatio;
-            this._sparkColors[i * 3 + 1] = lifeRatio * 0.72;
-            this._sparkColors[i * 3 + 2] = lifeRatio * 0.3;
-          }
+        this._hasActiveSparks = anyAlive;
+        if (sparksUpdated) {
+          this._sparkGeo.attributes.position.needsUpdate = true;
+          this._sparkGeo.attributes.color.needsUpdate = true;
         }
-      }
-
-      if (sparksUpdated) {
-        this._sparkGeo.attributes.position.needsUpdate = true;
-        this._sparkGeo.attributes.color.needsUpdate = true;
       }
     }
 

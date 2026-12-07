@@ -359,8 +359,9 @@ export class CollisionManager3D {
 
   /**
    * Check 3D collision / pickup with active collectibles (Zero-allocation per frame)
+   * Coins attract in all modes; power-ups attract ONLY when Bounty Mode is enabled.
    */
-  static checkCollectiblePickups(player, collectibles, dt) {
+  static checkCollectiblePickups(player, collectibles, dt, attractPowerups = false) {
     _pCenter.set(player.position.x, player.position.y + 0.9, player.position.z);
     const magnetRadius = player.hasMagnet ? 28.0 : 0;
     _collectedPool.length = 0;
@@ -370,15 +371,19 @@ export class CollisionManager3D {
       if (item.itemRef.userData.collected || !item.itemRef.visible) continue;
 
       const itemPos = item.worldPos;
-      const dist = _pCenter.distanceTo(itemPos);
+      let dist = _pCenter.distanceTo(itemPos);
 
-      // 1. Magnetic Attraction Pull
-      if (player.hasMagnet && dist < magnetRadius) {
+      // 1. Magnetic Attraction Pull (Coins always; Power-ups in Bounty Mode only)
+      const isCoin = item.type === "coin";
+      const canAttract = isCoin || (attractPowerups && item.type === "powerup");
+      if (player.hasMagnet && canAttract && dist < magnetRadius && dist > 0.001) {
         _dir.subVectors(_pCenter, itemPos).normalize();
-        item.itemRef.position.addScaledVector(_dir, 42.0 * dt);
-        
+        const pullStep = Math.min(dist, 42.0 * dt);
+        item.itemRef.position.addScaledVector(_dir, pullStep);
+
         _itemOffset.set(0, 0, item.chunkRoot.position.z);
         itemPos.copy(item.itemRef.position).add(_itemOffset);
+        dist = _pCenter.distanceTo(itemPos);
       }
 
       // 2. Pickup Collision Check

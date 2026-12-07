@@ -11,7 +11,7 @@
 
 import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js";
 import { CONFIG } from "../config.js?v=20261012_audio_atomic_v70";
-import { assetLoader } from "./assetLoader3D.js?v=20261201_opt_v89";
+import { assetLoader } from "./assetLoader3D.js?v=20261207_rich_v94";
 
 const _tempVec = new THREE.Vector3();
 const _dir = new THREE.Vector3();

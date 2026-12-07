@@ -6,11 +6,11 @@
 
 import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js";
 import { CONFIG } from "../config.js?v=20261109_landing_recovery_v85";
-import { ObstacleFactory3D } from "../models/obstacleModels.js?v=20261201_opt_v89";
-import { CollectibleFactory3D } from "../models/collectibleModels.js?v=20261127_real3d_v87";
-import { BountyModelFactory } from "../models/bountyModels.js?v=20261201_opt_v89";
-import { textureGen } from "./textureGenerator.js?v=20261109_landing_recovery_v85";
-import { assetLoader } from "../models/assetLoader3D.js?v=20261201_opt_v89";
+import { ObstacleFactory3D } from "../models/obstacleModels.js?v=20261207_rich_v94";
+import { CollectibleFactory3D } from "../models/collectibleModels.js?v=20261207_rich_v94";
+import { BountyModelFactory } from "../models/bountyModels.js?v=20261207_rich_v94";
+import { textureGen } from "./textureGenerator.js?v=20261207_rich_v94";
+import { assetLoader } from "../models/assetLoader3D.js?v=20261207_rich_v94";
 
 export class TrackSegmentPool3D {
   constructor(scene) {
@@ -20,6 +20,8 @@ export class TrackSegmentPool3D {
     this.bountyFactory = new BountyModelFactory();
 
     this.activeChunks = [];
+    this._chunkPool = [];
+    this._coinPool = [];
     this.nextChunkZ = 0;
 
     // Stateful Thematic Zone Cadence Engine (3 to 5 chunk wave stretches)
@@ -76,31 +78,31 @@ export class TrackSegmentPool3D {
         map: textureGen.getShantyBuildingTexture(),
         normalMap: textureGen.getShantyBuildingNormalMap(),
         normalScale: new THREE.Vector2(0.95, 0.95),
-        roughness: 0.68,
-        metalness: 0.52
+        roughness: 0.56,
+        metalness: 0.58
       }),
       shantyFooting: new THREE.MeshStandardMaterial({
         color: 0x2A1C12,
-        roughness: 0.92,
-        metalness: 0.30
+        roughness: 0.88,
+        metalness: 0.35
       }),
       containerRust: new THREE.MeshPhongMaterial({
         map: textureGen.getContainerTexture("rust"),
         normalMap: textureGen.getContainerNormalMap(),
         normalScale: new THREE.Vector2(0.85, 0.85),
-        shininess: 12
+        shininess: 22
       }),
       containerCyan: new THREE.MeshPhongMaterial({
         map: textureGen.getContainerTexture("cyan"),
         normalMap: textureGen.getContainerNormalMap(),
         normalScale: new THREE.Vector2(0.85, 0.85),
-        shininess: 12
+        shininess: 22
       }),
       containerYellow: new THREE.MeshPhongMaterial({
         map: textureGen.getContainerTexture("yellow"),
         normalMap: textureGen.getContainerNormalMap(),
         normalScale: new THREE.Vector2(0.85, 0.85),
-        shininess: 12
+        shininess: 22
       }),
       tinRoof: new THREE.MeshLambertMaterial({
         color: 0x554B42,
@@ -177,14 +179,14 @@ export class TrackSegmentPool3D {
       complexWater: new THREE.MeshPhongMaterial({
         map: textureGen.getComplexWaterTexture(),
         transparent: true,
-        opacity: 0.88,
-        shininess: 90,
+        opacity: 0.90,
+        shininess: 110,
         specular: 0x00E5FF
       }),
       complexWaterfall: new THREE.MeshPhongMaterial({
         map: textureGen.getComplexWaterfallTexture(),
         transparent: true,
-        opacity: 0.88,
+        opacity: 0.90,
         shininess: 120,
         specular: 0x38BDF8,
         side: THREE.DoubleSide
@@ -195,11 +197,11 @@ export class TrackSegmentPool3D {
       complexLeaf1: new THREE.MeshLambertMaterial({ color: 0x059669 }),
       complexLeaf2: new THREE.MeshLambertMaterial({ color: 0x10B981 }),
       complexLeaf3: new THREE.MeshLambertMaterial({ color: 0x22C55E }),
-      complexLeaf4: new THREE.MeshLambertMaterial({ color: 0x4ADE80 }),
+      complexLeaf4: new THREE.MeshLambertMaterial({ color: 0x14B8A6 }),
       complexCliff: new THREE.MeshStandardMaterial({
         color: 0xE2E8F0,
-        roughness: 0.45,
-        metalness: 0.2
+        roughness: 0.35,
+        metalness: 0.18
       }),
       complexMist: new THREE.MeshBasicMaterial({
         color: 0xE0F2FE,
@@ -310,12 +312,94 @@ export class TrackSegmentPool3D {
     }
   }
 
-  clear() {
-    for (const chunk of this.activeChunks) {
-      this.scene.remove(chunk.root);
+  reset(purgePool = false) {
+    this.clear(purgePool);
+    this.init();
+  }
+
+  clear(purgePool = false) {
+    for (let i = 0; i < this.activeChunks.length; i++) {
+      this._releaseChunk(this.activeChunks[i], !purgePool);
     }
     this.activeChunks = [];
+    if (purgePool) {
+      this._chunkPool.length = 0;
+    }
     this.nextChunkZ = 0;
+  }
+
+  _releaseChunk(chunkData, keepShellInPool = true) {
+    if (!chunkData) return;
+    this.scene.remove(chunkData.root);
+
+    // Return coin instances to pool cleanly
+    const recycleList = (list) => {
+      for (let i = 0; i < list.length; i++) {
+        const item = list[i];
+        if (item && item.userData && item.userData.type === "coin" && this._coinPool.length < 260) {
+          item.userData.collected = false;
+          item.rotation.set(0, 0, 0);
+          item.scale.set(1, 1, 1);
+          this._coinPool.push(item);
+        }
+      }
+      list.length = 0;
+    };
+    recycleList(chunkData.groundCollectibles);
+    recycleList(chunkData.skyCollectibles);
+
+    if (chunkData.dynamicGroup) {
+      while (chunkData.dynamicGroup.children.length > 0) {
+        chunkData.dynamicGroup.remove(chunkData.dynamicGroup.children[0]);
+      }
+    }
+    chunkData.obstacles.length = 0;
+    if (chunkData.glowHalos) chunkData.glowHalos.length = 0;
+    chunkData._visJetpack = undefined;
+
+    if (keepShellInPool && this._chunkPool.length < 10 && chunkData.theme === this.currentTheme) {
+      this._chunkPool.push(chunkData);
+    }
+  }
+
+  _acquireCoin(chunkData, x, y, z, isSkyCoin, visible) {
+    const coin = this._coinPool.length > 0
+      ? this._coinPool.pop()
+      : this.collectibleFactory.createCoin();
+
+    coin.position.set(x, y, z);
+    coin.rotation.set(0, 0, 0);
+    coin.scale.set(1, 1, 1);
+    coin.userData.collected = false;
+    coin.userData.isSky = isSkyCoin;
+    coin.visible = visible;
+
+    let data = coin.userData.cachedCollisionData;
+    if (!data) {
+      data = {
+        mesh: coin,
+        chunkRoot: chunkData.root,
+        worldPos: new THREE.Vector3(x, y, chunkData.startZ + z),
+        type: "coin",
+        powerupType: null,
+        radius: 0.55,
+        points: CONFIG.UNITS_PER_COIN,
+        duration: 0,
+        itemRef: coin
+      };
+      coin.userData.cachedCollisionData = data;
+    } else {
+      data.chunkRoot = chunkData.root;
+      data.worldPos.set(x, y, chunkData.startZ + z);
+    }
+
+    (chunkData.dynamicGroup || chunkData.root).add(coin);
+    if (isSkyCoin) {
+      chunkData.skyCollectibles.push(coin);
+    } else {
+      chunkData.groundCollectibles.push(coin);
+    }
+    return coin;
   }
 
   freezeStatic(mesh) {
@@ -326,89 +410,107 @@ export class TrackSegmentPool3D {
   }
 
   spawnChunk(isEmptySafe = false) {
-    const chunkRoot = new THREE.Group();
-    chunkRoot.position.z = this.nextChunkZ;
-
     const length = CONFIG.CHUNK_LENGTH;
     const roadWidth = 13.6;
 
-    // 0. Continuous Ground Sand Terrain
-    const sandPlane = new THREE.Mesh(this.geometries.terrainSand, this.materials.sandTerrain);
-    sandPlane.rotation.x = -Math.PI / 2;
-    sandPlane.position.set(0, -0.05, length / 2);
-    this.freezeStatic(sandPlane);
-    chunkRoot.add(sandPlane);
-
-    // 1. Concrete Base Slab
-    const slab = new THREE.Mesh(this.geometries.slab, this.materials.roadSlab);
-    slab.position.set(0, -0.3, length / 2);
-    slab.receiveShadow = true;
-    this.freezeStatic(slab);
-    chunkRoot.add(slab);
-
-    // 2. Road
-    const road = new THREE.Mesh(this.geometries.road, this.materials.ground);
-    road.rotation.x = -Math.PI / 2;
-    road.position.set(0, 0.01, length / 2);
-    road.receiveShadow = true;
-    this.freezeStatic(road);
-    chunkRoot.add(road);
-
-    // 3. Bronze Curbs
-    for (let side of [-1, 1]) {
-      const curb = new THREE.Mesh(this.geometries.curb, this.materials.roadBorder);
-      curb.rotation.x = Math.PI / 2;
-      curb.position.set(side * (roadWidth / 2), 0.14, length / 2);
-      this.freezeStatic(curb);
-      chunkRoot.add(curb);
-    }
-
-    // 3b. Roadside Superconductor Guide Markers with Glowing Cyan/Amber Rings
-    for (let side of [-1, 1]) {
-      const markerX = side * (roadWidth / 2 + 0.35);
-      const ringMat = side === -1 ? this.materials.curbBeaconCyan : this.materials.curbBeaconAmber;
-      for (let zOff of [12.0, 32.0, 52.0]) {
-        const marker = new THREE.Mesh(this.geometries.curbMarker, this.materials.bracketMat);
-        marker.position.set(markerX, 0.6, zOff);
-        this.freezeStatic(marker);
-        chunkRoot.add(marker);
-
-        const ring = new THREE.Mesh(this.geometries.curbRing, ringMat);
-        ring.rotation.x = Math.PI / 2;
-        ring.position.set(markerX, 1.15, zOff);
-        this.freezeStatic(ring);
-        chunkRoot.add(ring);
+    let chunkData = null;
+    for (let i = this._chunkPool.length - 1; i >= 0; i--) {
+      if (this._chunkPool[i].theme === this.currentTheme) {
+        chunkData = this._chunkPool.splice(i, 1)[0];
+        break;
       }
     }
 
-    const chunkData = {
-      root: chunkRoot,
-      startZ: this.nextChunkZ,
-      endZ: this.nextChunkZ + length,
-      obstacles: [],
-      groundCollectibles: [],
-      skyCollectibles: [],
-      glowHalos: []
-    };
-
-    if (this.currentTheme === "complex") {
-      this.buildComplexForestAndWaterfalls(chunkRoot, length);
+    if (chunkData) {
+      chunkData.root.position.z = this.nextChunkZ;
+      chunkData.startZ = this.nextChunkZ;
+      chunkData.endZ = this.nextChunkZ + length;
     } else {
-      // 4. Shanties & Stacked Containers
-      this.buildDiverseRoadsideShanties(chunkRoot, length, chunkData);
+      const chunkRoot = new THREE.Group();
+      chunkRoot.position.z = this.nextChunkZ;
 
-      // 5. Overhead Cables with Grounded Utility Pylons
-      this.buildOverheadCables(chunkRoot, length);
+      // 0. Continuous Ground Sand Terrain
+      const sandPlane = new THREE.Mesh(this.geometries.terrainSand, this.materials.sandTerrain);
+      sandPlane.rotation.x = -Math.PI / 2;
+      sandPlane.position.set(0, -0.05, length / 2);
+      this.freezeStatic(sandPlane);
+      chunkRoot.add(sandPlane);
 
-      // 6. Roadside Desert Dunes & Crags
-      this.buildRoadsideDunes(chunkRoot, length);
+      // 1. Concrete Base Slab (Occluded beneath road: no shadow map sample needed)
+      const slab = new THREE.Mesh(this.geometries.slab, this.materials.roadSlab);
+      slab.position.set(0, -0.3, length / 2);
+      this.freezeStatic(slab);
+      chunkRoot.add(slab);
+
+      // 2. Road
+      const road = new THREE.Mesh(this.geometries.road, this.materials.ground);
+      road.rotation.x = -Math.PI / 2;
+      road.position.set(0, 0.01, length / 2);
+      road.receiveShadow = true;
+      this.freezeStatic(road);
+      chunkRoot.add(road);
+
+      // 3. Bronze Curbs
+      for (let side of [-1, 1]) {
+        const curb = new THREE.Mesh(this.geometries.curb, this.materials.roadBorder);
+        curb.rotation.x = Math.PI / 2;
+        curb.position.set(side * (roadWidth / 2), 0.14, length / 2);
+        this.freezeStatic(curb);
+        chunkRoot.add(curb);
+      }
+
+      // 3b. Roadside Superconductor Guide Markers with Glowing Cyan/Amber Rings
+      for (let side of [-1, 1]) {
+        const markerX = side * (roadWidth / 2 + 0.35);
+        const ringMat = side === -1 ? this.materials.curbBeaconCyan : this.materials.curbBeaconAmber;
+        for (let zOff of [12.0, 32.0, 52.0]) {
+          const marker = new THREE.Mesh(this.geometries.curbMarker, this.materials.bracketMat);
+          marker.position.set(markerX, 0.6, zOff);
+          this.freezeStatic(marker);
+          chunkRoot.add(marker);
+
+          const ring = new THREE.Mesh(this.geometries.curbRing, ringMat);
+          ring.rotation.x = Math.PI / 2;
+          ring.position.set(markerX, 1.15, zOff);
+          this.freezeStatic(ring);
+          chunkRoot.add(ring);
+        }
+      }
+
+      const dynamicGroup = new THREE.Group();
+      chunkRoot.add(dynamicGroup);
+
+      chunkData = {
+        root: chunkRoot,
+        dynamicGroup,
+        theme: this.currentTheme,
+        startZ: this.nextChunkZ,
+        endZ: this.nextChunkZ + length,
+        obstacles: [],
+        groundCollectibles: [],
+        skyCollectibles: [],
+        glowHalos: []
+      };
+
+      if (this.currentTheme === "complex") {
+        this.buildComplexForestAndWaterfalls(chunkRoot, length);
+      } else {
+        // 4. Shanties & Stacked Containers
+        this.buildDiverseRoadsideShanties(chunkRoot, length, chunkData);
+
+        // 5. Overhead Cables with Grounded Utility Pylons
+        this.buildOverheadCables(chunkRoot, length);
+
+        // 6. Roadside Desert Dunes & Crags
+        this.buildRoadsideDunes(chunkRoot, length);
+      }
     }
 
     if (!isEmptySafe) {
       this.populateChunkPatterns(chunkData);
     }
 
-    this.scene.add(chunkRoot);
+    this.scene.add(chunkData.root);
     this.activeChunks.push(chunkData);
     this.nextChunkZ += length;
   }
@@ -441,12 +543,12 @@ export class TrackSegmentPool3D {
       if (assetLoader.has("complex_cliff_terrace")) {
         const terrace = assetLoader.createInstance("complex_cliff_terrace", {
           targetHeight: 16.0,
-          rotationY: side === 1 ? Math.PI / 2 : -Math.PI / 2,
+          rotationY: side === 1 ? -Math.PI / 2 : Math.PI / 2,
           freezeStatic: true,
           noCastShadow: true
         });
         if (terrace) {
-          terrace.position.set(side * (roadWidth / 2 + 11.2), 0, cliffZ);
+          terrace.position.set(side * (roadWidth / 2 + 16.5), 0, cliffZ);
           chunkRoot.add(terrace);
         }
       } else {
@@ -470,15 +572,15 @@ export class TrackSegmentPool3D {
       // Splash & Expanding Mist Ring at Waterfall Plunge Point
       const mist = new THREE.Mesh(this.geometries.waterMistRing, this.materials.complexMist);
       mist.rotation.x = -Math.PI / 2;
-      mist.position.set(side * (roadWidth / 2 + 9.8), 0.25, cliffZ);
+      mist.position.set(side * (roadWidth / 2 + 7.5), 0.25, cliffZ);
       chunkRoot.add(mist);
 
-      // 3. Dense Realistic Utopian Forest Groves (Sculpted Elysian & Cypress trees when ready)
+      // 3. Dense Realistic Utopian Forest Groves (Placed cleanly outside cliff_terrace footprint so zero wall clipping occurs)
       const treeConfigs = [
-        { z: length * 0.10, xOff: 1.8, type: "broadleaf", height: 8.5, mat: this.materials.complexLeaf2 },
-        { z: length * 0.32, xOff: 5.5, type: "pine", height: 13.0, mat: this.materials.complexLeaf1 },
-        { z: length * 0.65, xOff: 2.2, type: "broadleaf", height: 9.8, mat: this.materials.complexLeaf3 },
-        { z: length * 0.88, xOff: 6.2, type: "flower", height: 7.8, mat: this.materials.complexLeaf4 }
+        { z: length * 0.12, xOff: 2.2, type: "broadleaf", height: 9.0, mat: this.materials.complexLeaf2 },
+        { z: length * 0.22, xOff: 6.2, type: "pine", height: 13.0, mat: this.materials.complexLeaf1 },
+        { z: length * 0.74, xOff: 2.5, type: "broadleaf", height: 9.8, mat: this.materials.complexLeaf3 },
+        { z: length * 0.88, xOff: 6.0, type: "flower", height: 8.2, mat: this.materials.complexLeaf4 }
       ];
 
       const hasElysianTree = assetLoader.has("complex_elysian_tree");
@@ -1510,7 +1612,7 @@ export class TrackSegmentPool3D {
       requiresJump: !!obstacle.userData.requiresJump,
       requiresLaneChange: !!obstacle.userData.requiresLaneChange
     };
-    chunkData.root.add(obstacle);
+    (chunkData.dynamicGroup || chunkData.root).add(obstacle);
     chunkData.obstacles.push(obstacle);
   }
 
@@ -1531,25 +1633,7 @@ export class TrackSegmentPool3D {
       // Parabolic jump arc: y(t) = groundY + 4.0 * (apexY - groundY) * t * (1.0 - t)
       const yPos = groundY + 4.0 * (apexY - groundY) * t * (1.0 - t);
 
-      const coin = this.collectibleFactory.createCoin();
-      coin.position.set(laneX, yPos, zPos);
-      coin.userData.isSky = false;
-      coin.visible = !isJetpackActive;
-
-      coin.userData.cachedCollisionData = {
-        mesh: coin,
-        chunkRoot: chunkData.root,
-        worldPos: new THREE.Vector3(laneX, yPos, chunkData.startZ + zPos),
-        type: "coin",
-        powerupType: null,
-        radius: 0.55,
-        points: CONFIG.UNITS_PER_COIN,
-        duration: 0,
-        itemRef: coin
-      };
-
-      chunkData.root.add(coin);
-      chunkData.groundCollectibles.push(coin);
+      this._acquireCoin(chunkData, laneX, yPos, zPos, false, !isJetpackActive);
     }
   }
 
@@ -1571,26 +1655,7 @@ export class TrackSegmentPool3D {
       const step = roofSpan / (roofCoinCount - 1);
       for (let i = 0; i < roofCoinCount; i++) {
         const zPos = zRoofStart + i * step;
-
-        const coin = this.collectibleFactory.createCoin();
-        coin.position.set(laneX, roofY, zPos);
-        coin.userData.isSky = false;
-        coin.visible = !isJetpackActive;
-
-        coin.userData.cachedCollisionData = {
-          mesh: coin,
-          chunkRoot: chunkData.root,
-          worldPos: new THREE.Vector3(laneX, roofY, chunkData.startZ + zPos),
-          type: "coin",
-          powerupType: null,
-          radius: 0.55,
-          points: CONFIG.UNITS_PER_COIN,
-          duration: 0,
-          itemRef: coin
-        };
-
-        chunkData.root.add(coin);
-        chunkData.groundCollectibles.push(coin);
+        this._acquireCoin(chunkData, laneX, roofY, zPos, false, !isJetpackActive);
       }
     }
   }
@@ -1608,29 +1673,14 @@ export class TrackSegmentPool3D {
         continue;
       }
 
-      const coin = this.collectibleFactory.createCoin();
-      coin.position.set(laneX, yHeight, zPos);
-      coin.userData.isSky = isSkyCoin;
-      coin.visible = isSkyCoin ? isJetpackActive : !isJetpackActive;
-
-      coin.userData.cachedCollisionData = {
-        mesh: coin,
-        chunkRoot: chunkData.root,
-        worldPos: new THREE.Vector3(laneX, yHeight, chunkData.startZ + coin.position.z),
-        type: "coin",
-        powerupType: null,
-        radius: 0.55,
-        points: CONFIG.UNITS_PER_COIN,
-        duration: 0,
-        itemRef: coin
-      };
-
-      chunkData.root.add(coin);
-      if (isSkyCoin) {
-        chunkData.skyCollectibles.push(coin);
-      } else {
-        chunkData.groundCollectibles.push(coin);
-      }
+      this._acquireCoin(
+        chunkData,
+        laneX,
+        yHeight,
+        zPos,
+        isSkyCoin,
+        isSkyCoin ? isJetpackActive : !isJetpackActive
+      );
     }
   }
 
@@ -1682,7 +1732,7 @@ export class TrackSegmentPool3D {
       itemRef: powerup
     };
 
-    chunkData.root.add(powerup);
+    (chunkData.dynamicGroup || chunkData.root).add(powerup);
     chunkData.groundCollectibles.push(powerup);
   }
 
@@ -1704,7 +1754,7 @@ export class TrackSegmentPool3D {
       isTarget: true
     };
 
-    chunkData.root.add(target);
+    (chunkData.dynamicGroup || chunkData.root).add(target);
     chunkData.obstacles.push(target);
   }
 
@@ -1720,7 +1770,7 @@ export class TrackSegmentPool3D {
       isCrate: true
     };
 
-    chunkData.root.add(crate);
+    (chunkData.dynamicGroup || chunkData.root).add(crate);
     chunkData.obstacles.push(crate);
   }
 
@@ -1736,7 +1786,7 @@ export class TrackSegmentPool3D {
       radius: 3.5
     };
 
-    chunkData.root.add(beacon);
+    (chunkData.dynamicGroup || chunkData.root).add(beacon);
     chunkData.obstacles.push(beacon);
   }
 
@@ -1753,11 +1803,11 @@ export class TrackSegmentPool3D {
       isRival: true
     };
 
-    chunkData.root.add(rival);
+    (chunkData.dynamicGroup || chunkData.root).add(rival);
     chunkData.obstacles.push(rival);
   }
 
-  update(playerZ, isJetpack = false, dt = 0.016) {
+  update(playerZ, isJetpack = false, dt = 0.016, currentSpeedArg = null, animTimeArg = null) {
     // Subway Surfers LandingChunkHelper: When jetpack flight is nearing completion (< 1.5s), enqueues safe landing runway
     if (isJetpack || window.gameEngine3D?.player?.hasJetpack) {
       const timer = window.gameEngine3D?.player?.jetpackTimer || 0;
@@ -1771,17 +1821,14 @@ export class TrackSegmentPool3D {
 
     if (this.activeChunks.length > 0 && playerZ > this.activeChunks[0].endZ + 12.0) {
       const oldChunk = this.activeChunks.shift();
-      this.scene.remove(oldChunk.root);
-      oldChunk.obstacles.length = 0;
-      oldChunk.groundCollectibles.length = 0;
-      oldChunk.skyCollectibles.length = 0;
-      if (oldChunk.glowHalos) oldChunk.glowHalos.length = 0;
+      this._releaseChunk(oldChunk, true);
       this.spawnChunk(false);
     }
 
-    const currentSpeed = window.gameEngine3D?.currentSpeed || 23.5;
+    const time = animTimeArg !== null ? animTimeArg * 3.0 : performance.now() * 0.003;
+    const currentSpeed = currentSpeedArg !== null ? currentSpeedArg : (window.gameEngine3D?.currentSpeed || 23.5);
     if (this.obstacleFactory?.materials?.amberBlinkerDynamic) {
-      const strobe = Math.floor(performance.now() * 0.005) % 2 === 0;
+      const strobe = Math.floor(time * 1.67) % 2 === 0;
       this.obstacleFactory.materials.amberBlinkerDynamic.color.setHex(strobe ? 0xFFB300 : 0x331A00);
     }
 
@@ -1821,10 +1868,9 @@ export class TrackSegmentPool3D {
       }
     }
 
-    const time = performance.now() * 0.003;
     for (let c = 0; c < this.activeChunks.length; c++) {
       const chunk = this.activeChunks[c];
-      const inFrustum = (chunk.endZ >= playerZ - 10 && chunk.startZ <= playerZ + 80);
+      const inFrustum = (chunk.endZ >= playerZ - 8 && chunk.startZ <= playerZ + 68);
       const syncVis = (chunk._visJetpack !== isJetpack);
 
       // Skip offscreen chunks once their initial jetpack/ground visibility is synced
@@ -1953,15 +1999,15 @@ export class TrackSegmentPool3D {
       if (typeof textureGen.getComplexMarbleTexture === "function") {
         this.materials.ground.map = textureGen.getComplexMarbleTexture();
       }
-      this.materials.ground.shininess = 32;
-      this.materials.ground.specular.setHex(0x334155);
+      this.materials.ground.shininess = 42;
+      this.materials.ground.specular.setHex(0x38BDF8);
       if (typeof textureGen.getComplexWaterTexture === "function") {
         this.materials.sandTerrain.map = textureGen.getComplexWaterTexture();
       }
       if (typeof textureGen.getComplexColonnadeTexture === "function") {
         this.materials.shantyBuilding.map = textureGen.getComplexColonnadeTexture();
       }
-      this.materials.tinRoof.color.setHex(0x94A3B8);
+      this.materials.tinRoof.color.setHex(0xCBD5E1);
       this.materials.roadBorder.color.setHex(0x00E5FF);
       this.materials.roadSlab.color.setHex(0x0F172A);
     } else {
@@ -1991,6 +2037,7 @@ export class TrackSegmentPool3D {
    */
   transitionToComplex(playerZ = 0) {
     this.setTheme("complex");
+    this._chunkPool = this._chunkPool.filter((c) => c.theme === "complex");
 
     const roadWidth = 13.6;
     for (let c = 0; c < this.activeChunks.length; c++) {
@@ -2004,6 +2051,7 @@ export class TrackSegmentPool3D {
           }
         });
         toRemove.forEach(mesh => chunk.root.remove(mesh));
+        chunk.theme = "complex";
 
         // Rebuild lush forest groves & waterfalls in forward chunks
         this.buildComplexForestAndWaterfalls(chunk.root, CONFIG.CHUNK_LENGTH);

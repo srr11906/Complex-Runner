@@ -20,6 +20,7 @@ const MIME = {
   '.js': 'application/javascript; charset=utf-8',
   '.mjs': 'application/javascript; charset=utf-8',
   '.json': 'application/json; charset=utf-8',
+  '.webmanifest': 'application/manifest+json; charset=utf-8',
   '.svg': 'image/svg+xml',
   '.png': 'image/png',
   '.jpg': 'image/jpeg',
@@ -107,7 +108,7 @@ const server = http.createServer((req, res) => {
 function serveFile(filePath, req, res) {
   const ext = path.extname(filePath).toLowerCase();
   const contentType = MIME[ext] || 'application/octet-stream';
-  const isMedia = ['.mp3', '.m4a', '.wav', '.ogg', '.webm', '.mp4'].includes(ext);
+  const isMedia = ['.mp3', '.m4a', '.wav', '.ogg', '.webm', '.mp4', '.glb', '.gltf'].includes(ext);
 
   try {
     // 1. High-Performance Atomic Serving for Media Files (Zero Stream Truncation & Socket Drops)

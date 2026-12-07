@@ -1145,13 +1145,13 @@ class TextureGenerator {
     canvas.height = 1024;
     const ctx = canvas.getContext("2d");
 
-    // Eye-pleasing soft architectural tech-marble base (softened shade, zero harsh pure white glare)
-    ctx.fillStyle = "#DDE4EC";
+    // Radiant Pearl White-Blue Alabaster Marble Base (Clean architectural luster)
+    ctx.fillStyle = "#EEF4FA";
     ctx.fillRect(0, 0, 1024, 1024);
 
-    // Subtle natural marble veining
-    ctx.strokeStyle = "rgba(148, 163, 184, 0.38)";
-    ctx.lineWidth = 1.5;
+    // Subtle cool sky-silver marble veining
+    ctx.strokeStyle = "rgba(100, 149, 237, 0.34)";
+    ctx.lineWidth = 1.6;
     for (let i = 0; i < 12; i++) {
       ctx.beginPath();
       let startX = Math.random() * 1024;
@@ -1167,34 +1167,34 @@ class TextureGenerator {
       ctx.stroke();
     }
 
-    // Polished Marble Slab Tile Grid (512x512)
-    ctx.fillStyle = "rgba(203, 213, 225, 0.7)";
+    // Crisp Royal Sapphire & Slate Tile Grid (256x256)
+    ctx.fillStyle = "rgba(30, 64, 175, 0.28)";
     for (let y = 0; y <= 1024; y += 256) {
-      ctx.fillRect(0, y - 1, 1024, 2);
+      ctx.fillRect(0, y - 1.5, 1024, 3);
     }
     for (let x = 0; x <= 1024; x += 256) {
-      ctx.fillRect(x - 1, 0, 2, 1024);
+      ctx.fillRect(x - 1.5, 0, 3, 1024);
     }
 
-    // Inlaid Royal Gold Linear Geometry
-    ctx.strokeStyle = "rgba(217, 119, 6, 0.75)";
+    // Inlaid Royal 24K Gold Linear Geometry
+    ctx.strokeStyle = "rgba(245, 158, 11, 0.90)";
     ctx.lineWidth = 4.0;
     ctx.strokeRect(32, 32, 960, 960);
     ctx.strokeRect(64, 64, 896, 896);
 
-    // 3 Maglev Superconducting Slots with Cyan Aura
+    // 3 Vibrant Sapphire-Blue & Electric Cyan Maglev Superconducting Channels
     const lanes = [170, 512, 854];
     for (const lx of lanes) {
-      // Recessed groove
-      ctx.fillStyle = "#E2E8F0";
-      ctx.fillRect(lx - 10, 0, 20, 1024);
-      // Gold trim lines
-      ctx.fillStyle = "#F59E0B";
-      ctx.fillRect(lx - 10, 0, 2, 1024);
-      ctx.fillRect(lx + 8, 0, 2, 1024);
-      // Cyan beam
-      ctx.fillStyle = "rgba(0, 229, 255, 0.9)";
-      ctx.fillRect(lx - 2, 0, 4, 1024);
+      // Deep sapphire trough for crisp rail contrast
+      ctx.fillStyle = "#1E3A8A";
+      ctx.fillRect(lx - 11, 0, 22, 1024);
+      // 24K Gold rail edges
+      ctx.fillStyle = "#FBBF24";
+      ctx.fillRect(lx - 11, 0, 2.5, 1024);
+      ctx.fillRect(lx + 8.5, 0, 2.5, 1024);
+      // Luminous electric cyan core
+      ctx.fillStyle = "#00E5FF";
+      ctx.fillRect(lx - 2.5, 0, 5, 1024);
     }
 
     const texture = new THREE.CanvasTexture(canvas);
@@ -1256,19 +1256,19 @@ class TextureGenerator {
     ctx.fillStyle = "#F1F5F9";
     ctx.fillRect(0, 0, 512, 512);
 
-    // Vertical Fluting Grooves
+    // Crisp White-Blue Vertical Fluting Grooves
     const fluteWidth = 32;
     for (let x = 0; x < 512; x += fluteWidth) {
       const g = ctx.createLinearGradient(x, 0, x + fluteWidth, 0);
-      g.addColorStop(0, "#E2E8F0");
+      g.addColorStop(0, "#CBD5E1");
       g.addColorStop(0.5, "#FFFFFF");
-      g.addColorStop(1, "#CBD5E1");
+      g.addColorStop(1, "#DBEAFE");
       ctx.fillStyle = g;
       ctx.fillRect(x, 0, fluteWidth, 512);
 
-      // Gold inlay rib
-      ctx.fillStyle = "#D97706";
-      ctx.fillRect(x, 0, 1.5, 512);
+      // Luminous gold inlay rib
+      ctx.fillStyle = "#F59E0B";
+      ctx.fillRect(x, 0, 2, 512);
     }
 
     const texture = new THREE.CanvasTexture(canvas);

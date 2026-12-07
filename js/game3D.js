@@ -5,16 +5,16 @@
 
 import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js";
 import { CONFIG } from "./config.js?v=20261109_landing_recovery_v85";
-import { AudioManager3D } from "./audio.js?v=20261109_landing_recovery_v85";
+import { AudioManager3D } from "./audio.js?v=20261207_perf_v91";
 import { InputManager3D } from "./input.js?v=20261109_landing_recovery_v85";
-import { Player3D } from "./player3D.js?v=20261201_opt_v89";
-import { Environment3D } from "./world/environment.js?v=20261201_opt_v89";
-import { TrackSegmentPool3D } from "./world/segmentPool.js?v=20261201_opt_v89";
+import { Player3D } from "./player3D.js?v=20261207_perf_v91";
+import { Environment3D } from "./world/environment.js?v=20261207_rich_v94";
+import { TrackSegmentPool3D } from "./world/segmentPool.js?v=20261207_rich_v94";
 import { CameraManager3D } from "./cameraManager.js?v=20261109_landing_recovery_v85";
-import { CollisionManager3D } from "./collision3D.js?v=20261201_heal_hit_v88";
-import { MonsterRobotModel } from "./models/monsterRobotModel.js?v=20261201_opt_v89";
+import { CollisionManager3D } from "./collision3D.js?v=20261207_magnet_fix_v90";
+import { MonsterRobotModel } from "./models/monsterRobotModel.js?v=20261207_rich_v94";
 import { BountyManager } from "./bountyManager.js?v=20261109_landing_recovery_v85";
-import { assetLoader } from "./models/assetLoader3D.js?v=20261201_opt_v89";
+import { assetLoader } from "./models/assetLoader3D.js?v=20261207_rich_v94";
 
 export const GameState3D = {
   MENU: "menu",
@@ -159,11 +159,10 @@ export class GameEngine3D {
         }
       } else {
         this._isTabHidden = false;
-        this.lastTime = performance.now();
-        this.lastRenderTime = performance.now();
         if (this.audio && this.state === GameState3D.PLAYING) {
           this.audio.ensureContext();
         }
+        this._wakeRenderLoop();
       }
     });
 
@@ -185,34 +184,35 @@ export class GameEngine3D {
     this.camera = new THREE.PerspectiveCamera(65, width / height, 0.1, 1000);
     this.camera.position.set(0, 3.4, -6.5);
 
-    // WebGL Renderer (High-definition AAA photorealism with 1.5x retina cap for 43.75% GPU power savings)
+    // WebGL Renderer (Battery-friendly GPU power profile with crisp 1.25x Retina cap)
     this.renderer = new THREE.WebGLRenderer({
       antialias: true,
-      powerPreference: "high-performance",
+      powerPreference: "default",
       depth: true,
       stencil: false,
       alpha: false
     });
     this.renderer.setSize(width, height);
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+    this._basePixelRatio = Math.min(window.devicePixelRatio || 1, 1.25);
+    this._currentPixelRatio = this._basePixelRatio;
+    this.renderer.setPixelRatio(this._currentPixelRatio);
     this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.25;
+    this.renderer.toneMappingExposure = 1.24;
 
     container.appendChild(this.renderer.domElement);
 
-    // Warm Crisp Rim Backlight for Hero Silhouettes (High Visibility)
-    this.rimLight = new THREE.DirectionalLight(0xFDE047, 1.1);
+    // Non-shadow Rim Backlight & Hero Fill Light for vivid metallic silhouettes in both maps
+    this.rimLight = new THREE.DirectionalLight(0xFDE047, 1.05);
     this.rimLight.position.set(-15, 12, 10);
     this.rimLightTarget = new THREE.Object3D();
     this.scene.add(this.rimLightTarget);
     this.rimLight.target = this.rimLightTarget;
     this.scene.add(this.rimLight);
 
-    // Camera-Following Soft Hero Fill Light (Illuminates back, vest, arms)
-    this.heroFillLight = new THREE.DirectionalLight(0xFFFBEB, 0.75);
+    this.heroFillLight = new THREE.DirectionalLight(0xFFFBEB, 0.72);
     this.heroFillLight.position.set(0, 8, -10);
     this.heroFillTarget = new THREE.Object3D();
     this.scene.add(this.heroFillTarget);
@@ -612,6 +612,7 @@ export class GameEngine3D {
     if (this.dom.mapSelectScreen) {
       this.dom.mapSelectScreen.classList.remove("active");
     }
+    this._wakeRenderLoop();
   }
 
   handleResize() {
@@ -623,7 +624,10 @@ export class GameEngine3D {
     this.camera.aspect = width / height;
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(width, height);
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+    this._basePixelRatio = Math.min(window.devicePixelRatio || 1, 1.25);
+    this._currentPixelRatio = this._basePixelRatio;
+    this.renderer.setPixelRatio(this._currentPixelRatio);
+    this._wakeRenderLoop(true);
   }
 
   startNewGame(mapTheme = null) {
@@ -982,7 +986,7 @@ export class GameEngine3D {
     this.state = GameState3D.PLAYING;
     this.safeAudio("playMusic");
     this.showScreen(GameState3D.PLAYING);
-    this.lastTime = performance.now();
+    this._wakeRenderLoop();
   }
 
   initLoading() {
@@ -1453,6 +1457,8 @@ export class GameEngine3D {
     if (this.dom.gameOverScreen) this.dom.gameOverScreen.classList.toggle("active", targetState === GameState3D.GAME_OVER);
     if (this.dom.victoryScreen) this.dom.victoryScreen.classList.toggle("active", targetState === GameState3D.VICTORY);
     if (this.dom.hud) this.dom.hud.classList.toggle("active", targetState === GameState3D.PLAYING || targetState === GameState3D.PAUSED);
+    document.body.classList.toggle("is-playing", targetState === GameState3D.PLAYING);
+    this._wakeRenderLoop();
   }
 
   updateHud() {
@@ -1617,15 +1623,52 @@ export class GameEngine3D {
     }
   }
 
+  _isLoopSleepState() {
+    if (this._isTabHidden) return true;
+    if (this.state === GameState3D.PAUSED) return true;
+    if (this.state === GameState3D.GAME_OVER && this.dom.gameOverScreen?.classList.contains("active")) return true;
+    if (
+      this.state === GameState3D.MENU &&
+      (this.dom.armoryModal?.classList.contains("active") || this.dom.mapSelectScreen?.classList.contains("active"))
+    ) {
+      return true;
+    }
+    return false;
+  }
+
+  _wakeRenderLoop(renderNow = false) {
+    this._staticRenderDone = false;
+    if (renderNow && this.renderer && this.scene && this.camera) {
+      this.renderer.render(this.scene, this.camera);
+    }
+    if (!this.animId && !this._isTabHidden) {
+      this.lastTime = performance.now();
+      this.lastRenderTime = performance.now();
+      this.animId = requestAnimationFrame(this._boundGameLoop);
+    }
+  }
+
   gameLoop(timestamp) {
-    this.animId = requestAnimationFrame(this._boundGameLoop);
+    this.animId = 0;
 
     // Power optimization: Skip execution completely when tab is hidden/minimized
     if (this._isTabHidden) return;
 
-    // Power optimization: Throttle rendering during idle/paused/menu states to 15-20 FPS
+    // Freeze background WebGL redraws (0 FPS) when paused, in Game Over, or covered by full-screen modal
+    if (this._isLoopSleepState()) {
+      if (!this._staticRenderDone && this.renderer && this.scene && this.camera) {
+        this.renderer.render(this.scene, this.camera);
+        this._staticRenderDone = true;
+      }
+      return;
+    }
+
+    this._staticRenderDone = false;
+    this.animId = requestAnimationFrame(this._boundGameLoop);
+
+    // Power optimization: Cap idle lobby preview to ~20 FPS and active gameplay to fluid 60 FPS
     if (this.state !== GameState3D.PLAYING && this.state !== GameState3D.VICTORY) {
-      if (timestamp - this.lastRenderTime < 60) return;
+      if (timestamp - this.lastRenderTime < 50) return;
     } else {
       // Fluid 60 FPS pacing: Prevents frame-drop jitter on 60Hz (which arrives ~15.8-16.6ms) while capping 120Hz at solid 60 FPS for 50% battery savings
       if (timestamp - this.lastRenderTime < 14.5) return;
@@ -1680,7 +1723,7 @@ export class GameEngine3D {
       this.updateComplexDrop(dt);
 
       // Advance track segments and environment so the city moves beneath him
-      this.trackPool.update(this.player.position.z, false, dt);
+      this.trackPool.update(this.player.position.z, false, dt, this.currentSpeed, time);
       this.environment.update(time, this.player.position.z);
 
       // Third-person camera tracks player smoothly down to the ground
@@ -1693,7 +1736,6 @@ export class GameEngine3D {
         0
       );
 
-      // Dynamic cinematic lighting tracking player position
       if (this.rimLight && this.rimLightTarget) {
         this.rimLight.position.set(-15, 14, this.player.position.z + 10);
         this.rimLightTarget.position.set(0, 1.5, this.player.position.z);
@@ -1737,7 +1779,7 @@ export class GameEngine3D {
     this.player.update(dt, this.currentSpeed, time);
 
     // 3. Update Infinite Track Segments & Complex Environment
-    this.trackPool.update(this.player.position.z, this.player.hasJetpack, dt);
+    this.trackPool.update(this.player.position.z, this.player.hasJetpack, dt, this.currentSpeed, time);
     this.environment.update(time, this.player.position.z);
 
     // 4. Update Third-Person Follow Camera with Slide Dip & Dynamic Roll
@@ -1749,6 +1791,7 @@ export class GameEngine3D {
       this.player.isLaneSwitching,
       this.player.turnDirection
     );
+
     if (this.rimLight && this.rimLightTarget) {
       this.rimLight.position.set(-15, 14, this.player.position.z + 10);
       this.rimLightTarget.position.set(0, 1.5, this.player.position.z);
@@ -1878,7 +1921,7 @@ export class GameEngine3D {
 
     // 6. Collectible Item Pickup & Magnet Attraction (Spatially Filtered around Player)
     const activeCollectibles = this.trackPool.getAllActiveCollectibles(this.player.hasJetpack, this.player.position.z);
-    const collected = CollisionManager3D.checkCollectiblePickups(this.player, activeCollectibles, dt);
+    const collected = CollisionManager3D.checkCollectiblePickups(this.player, activeCollectibles, dt, !!this.monsterEnabled);
 
     for (const item of collected) {
       if (item.type === "coin") {
@@ -2080,6 +2123,7 @@ export class GameEngine3D {
     if (this.dom.armoryModal) {
       this.dom.armoryModal.classList.remove("active");
     }
+    this._wakeRenderLoop();
   }
 
   upgradePowerup(type) {

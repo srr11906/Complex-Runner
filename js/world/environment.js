@@ -6,8 +6,8 @@
 
 import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js";
 import { CONFIG } from "../config.js?v=20261012_audio_atomic_v70";
-import { textureGen } from "./textureGenerator.js?v=20261012_audio_atomic_v70";
-import { assetLoader } from "../models/assetLoader3D.js?v=20261201_opt_v89";
+import { textureGen } from "./textureGenerator.js?v=20261207_rich_v94";
+import { assetLoader } from "../models/assetLoader3D.js?v=20261207_rich_v94";
 
 export class Environment3D {
   constructor(scene) {
@@ -32,27 +32,27 @@ export class Environment3D {
     this.scene.background = new THREE.Color(CONFIG.COLORS.SKY_TOP);
     this.scene.fog = new THREE.Fog(CONFIG.COLORS.FOG, 90, 420);
 
-    // 2. Warm Hemispherical Desert Atmosphere Light (Clear Daylight Sky & Golden Ground Bounce)
-    const hemiLight = new THREE.HemisphereLight(
+    // 2. Warm Hemispherical Atmosphere Light
+    this.hemiLight = new THREE.HemisphereLight(
       CONFIG.COLORS.HEMI_SKY,
       CONFIG.COLORS.HEMI_GROUND,
-      2.0
+      1.95
     );
-    hemiLight.position.set(0, 50, 0);
-    this.scene.add(hemiLight);
+    this.hemiLight.position.set(0, 50, 0);
+    this.scene.add(this.hemiLight);
 
-    // 3. Directional Sun Light Tracking (High-Definition 1024x1024 extended-frustum shadow map)
-    this.sunLight = new THREE.DirectionalLight(CONFIG.COLORS.SUN_LIGHT, 3.2);
+    // 3. Directional Sun Light Tracking (Tightened 768x768 frustum for crisp, battery-friendly shadows)
+    this.sunLight = new THREE.DirectionalLight(CONFIG.COLORS.SUN_LIGHT, 3.35);
     this.sunLight.position.set(30, 60, -25);
     this.sunLight.castShadow = true;
-    this.sunLight.shadow.mapSize.width = 1024;
-    this.sunLight.shadow.mapSize.height = 1024;
+    this.sunLight.shadow.mapSize.width = 768;
+    this.sunLight.shadow.mapSize.height = 768;
     this.sunLight.shadow.camera.near = 1.0;
-    this.sunLight.shadow.camera.far = 160.0;
-    this.sunLight.shadow.camera.left = -22;
-    this.sunLight.shadow.camera.right = 22;
-    this.sunLight.shadow.camera.top = 22;
-    this.sunLight.shadow.camera.bottom = -22;
+    this.sunLight.shadow.camera.far = 140.0;
+    this.sunLight.shadow.camera.left = -18;
+    this.sunLight.shadow.camera.right = 18;
+    this.sunLight.shadow.camera.top = 18;
+    this.sunLight.shadow.camera.bottom = -18;
     this.sunLight.shadow.bias = -0.0005;
 
     this.sunTarget = new THREE.Object3D();
@@ -300,12 +300,12 @@ export class Environment3D {
       [
         [0.0, "#0284C7"],
         [0.35, "#38BDF8"],
-        [0.50, "#E0F2FE"],
-        [0.62, "#64748B"],
-        [1.0, "#1E293B"]
+        [0.50, "#F0F9FF"],
+        [0.62, "#1E3A8A"],
+        [1.0, "#0F172A"]
       ],
       "rgba(255, 255, 255, 1.0)",
-      "rgba(56, 189, 248, 0.45)"
+      "rgba(56, 189, 248, 0.58)"
     );
     this._complexEnvMap = pmrem.fromEquirectangular(complexEq).texture;
     complexEq.dispose();
@@ -365,8 +365,10 @@ export class Environment3D {
     }
 
     if (this.sunLight && this.sunTarget) {
-      this.sunLight.position.set(35, 75, playerZ - 40);
-      this.sunTarget.position.set(0, 0, playerZ + 20);
+      // Snap shadow projection center to ~1m increments to avoid shadow-edge shimmer on every subpixel frame
+      const snappedZ = Math.floor(playerZ);
+      this.sunLight.position.set(30, 64, snappedZ - 36);
+      this.sunTarget.position.set(0, 0, snappedZ + 14);
     }
   }
 
@@ -379,16 +381,21 @@ export class Environment3D {
       if (this.complexGroup) {
         this.complexGroup.visible = false;
       }
-      // Lush, vibrant utopian daylight sky and atmospheric mist
+      // Crisp radiant white-blue utopian sky and atmospheric mist
       this.scene.background = new THREE.Color(0x0EA5E9);
       if (this.scene.fog) {
         this.scene.fog.color.setHex(0x7DD3FC);
-        this.scene.fog.near = 120;
-        this.scene.fog.far = 500;
+        this.scene.fog.near = 130;
+        this.scene.fog.far = 520;
+      }
+      if (this.hemiLight) {
+        this.hemiLight.color.setHex(0xE0F2FE);
+        this.hemiLight.groundColor.setHex(0x334155);
+        this.hemiLight.intensity = 1.85;
       }
       if (this.sunLight) {
-        this.sunLight.color.setHex(0xFFF3D6);
-        this.sunLight.intensity = 3.45;
+        this.sunLight.color.setHex(0xFFF9EC);
+        this.sunLight.intensity = 3.10;
       }
       if (this.groundFloor && this.groundFloor.material) {
         this.groundFloor.material.map = textureGen.getComplexWaterTexture();
@@ -406,9 +413,14 @@ export class Environment3D {
         this.scene.fog.near = 90;
         this.scene.fog.far = 420;
       }
+      if (this.hemiLight) {
+        this.hemiLight.color.setHex(CONFIG.COLORS.HEMI_SKY);
+        this.hemiLight.groundColor.setHex(CONFIG.COLORS.HEMI_GROUND);
+        this.hemiLight.intensity = 1.95;
+      }
       if (this.sunLight) {
         this.sunLight.color.setHex(CONFIG.COLORS.SUN_LIGHT);
-        this.sunLight.intensity = 3.75;
+        this.sunLight.intensity = 3.65;
       }
       if (this.groundFloor && this.groundFloor.material) {
         this.groundFloor.material.map = textureGen.getSandTerrainTexture();

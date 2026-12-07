@@ -32,6 +32,7 @@ export class AudioManager3D {
     // Subway Surfers Consecutive Coin Streak Pitch Arpeggio
     this.lastCoinTime = 0;
     this.consecutiveCoins = 0;
+    this._lastSpeedRatio = -1;
   }
 
   init() {
@@ -165,10 +166,14 @@ export class AudioManager3D {
   }
 
   /**
-   * Speed-Adaptive Soundtrack: Accelerates subtly as player speed climbs
+   * Speed-Adaptive Soundtrack: Accelerates subtly as player speed climbs (throttled to avoid 60Hz AudioParam churn)
    */
   updateSpeed(currentSpeed, initialSpeed, maxSpeed) {
-    const speedRatio = Math.max(0, Math.min(1, (currentSpeed - initialSpeed) / (maxSpeed - initialSpeed)));
+    const span = (maxSpeed - initialSpeed) || 1;
+    const speedRatio = Math.max(0, Math.min(1, (currentSpeed - initialSpeed) / span));
+    if (Math.abs(speedRatio - this._lastSpeedRatio) < 0.008) return;
+    this._lastSpeedRatio = speedRatio;
+
     if (this.bgmSource && this.ctx) {
       try {
         this.bgmSource.playbackRate.setValueAtTime(1.0 + speedRatio * 0.18, this.ctx.currentTime);

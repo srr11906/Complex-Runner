@@ -9,8 +9,18 @@
   <title>COMPLEX RUNNER</title>
   <meta name="description" content="Complex Runner - Next-Gen 3D Sci-Fi Runner">
 
+  <!-- PWA App Manifest & Mobile/Desktop App Capability -->
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="theme-color" content="#090D16">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Complex Runner">
+  <link rel="apple-touch-icon" href="assets/ui/pwa-icon-180.png">
+
   <!-- Favicon -->
   <link rel="icon" type="image/svg+xml" href="assets/ui/favicon.svg">
+  <link rel="icon" type="image/png" sizes="192x192" href="assets/ui/pwa-icon-192.png">
 
   <!-- Sci-Fi Tactical Display Fonts (Orbitron + Rajdhani + Inter) -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -18,7 +28,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800;900&family=Orbitron:wght@700;800;900&family=Rajdhani:wght@600;700&display=swap" rel="stylesheet">
 
   <!-- Master Stylesheet -->
-  <link rel="stylesheet" href="css/style.css?v=20261127_real3d_v87">
+  <link rel="stylesheet" href="css/style.css?v=20261207_pwa_v92">
 
   <!-- ES Module Import Map for Three.js -->
   <script type="importmap">
@@ -168,6 +178,12 @@
             <div class="pill-col">
               <span class="pill-label">BOUNTY MODE</span>
               <span id="monster-toggle-status" class="pill-value text-emerald">ON</span>
+            </div>
+          </button>
+          <button id="btn-install-pwa" class="menu-action-pill compact-pill pwa-install-pill interactive-ui" style="display: none;" aria-label="Install App" title="Install Complex Runner as App">
+            <div class="pill-col">
+              <span class="pill-label">APP</span>
+              <span class="pill-value text-cyan">INSTALL</span>
             </div>
           </button>
         </div>
@@ -470,6 +486,6 @@
   </div>
 
   <!-- Main ES Module Script -->
-  <script type="module" src="js/script.js?v=20261201_opt_v89"></script>
+  <script type="module" src="js/script.js?v=20261207_rich_v94"></script>
 </body>
 </html>
