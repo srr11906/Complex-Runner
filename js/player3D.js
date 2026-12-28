@@ -5,8 +5,8 @@
 
 import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js";
 import { CONFIG } from "./config.js?v=20261108_sky_ascent_v81";
-import { BhairavaModel } from "./models/bhairavaModel.js?v=20261207_rich_v94";
-import { BujjiModel } from "./models/bujjiModel.js?v=20261207_rich_v94";
+import { BhairavaModel } from "./models/bhairavaModel.js?v=20261228_batch3_v98";
+import { BujjiModel } from "./models/bujjiModel.js?v=20261228_batch3_v98";
 
 export class Player3D {
   constructor(scene) {
@@ -140,6 +140,7 @@ export class Player3D {
     this.magnetTimer = 0;
     this.magnetMaxDuration = 8.0;
     this.hasJetpack = false;
+    this.isJetpackDescending = false;
     this.jetpackTimer = 0;
     this.jetpackMaxDuration = 8.0;
     this.hasMultiplier = false;
@@ -245,6 +246,7 @@ export class Player3D {
     this.hasMagnet = false;
     this.magnetTimer = 0;
     this.hasJetpack = false;
+    this.isJetpackDescending = false;
     this.jetpackTimer = 0;
     this.hasMultiplier = false;
     this.multiplierTimer = 0;
@@ -435,6 +437,7 @@ export class Player3D {
       // Fast-Fall Dive Down: Instant downward acceleration (-42m/s) in mid-air!
       this.velocityY = CONFIG.FAST_FALL_VELOCITY;
       this.isFastFalling = true;
+      this.isJetpackDescending = false;
       this.slideTimer = CONFIG.SLIDE_DURATION;
       return "dive";
     } else {
@@ -484,6 +487,7 @@ export class Player3D {
 
   giveJetpack(duration = 8.0) {
     this.hasJetpack = true;
+    this.isJetpackDescending = false;
     this.jetpackTimer = duration;
     this.jetpackMaxDuration = duration;
     this.state = "running";
@@ -521,6 +525,8 @@ export class Player3D {
       this.jetpackTimer -= dt;
       if (this.jetpackTimer <= 0) {
         this.hasJetpack = false;
+        this.isJetpackDescending = true;
+        this.velocityY = 0;
         window.gameEngine3D?.trackPool?.setJetpackVisibility(false);
       }
     }
@@ -590,24 +596,32 @@ export class Player3D {
     const targetGroundY = this.hasJetpack ? CONFIG.JETPACK_ALTITUDE : this.groundElevation;
 
     if (this.hasJetpack) {
-      // Smoothly ascend to jetpack altitude
-      this.position.y = THREE.MathUtils.lerp(this.position.y, targetGroundY, 6 * dt);
+      // Smooth, weightier exponential ascent to jetpack altitude (~0.9-1.1s hero lift-off)
+      const ascentAlpha = 1.0 - Math.exp(-2.8 * dt);
+      this.position.y = THREE.MathUtils.lerp(this.position.y, targetGroundY, ascentAlpha);
       this.isGrounded = false;
       this.velocityY = 0;
     } else {
       if (!this.isGrounded) {
-        // Subway Surfers Apex Hangtime: Soften gravity near jump peak (|vy| < 2.5 m/s)
-        const isNearApex = !this.isFastFalling && Math.abs(this.velocityY) < 2.5;
-        const currentGravity = isNearApex ? (CONFIG.APEX_GRAVITY || -34.0) : CONFIG.GRAVITY;
+        if (this.isJetpackDescending) {
+          // Gentle controlled jetpack descent (~1.1s floaty landing vs harsh 0.56s slam)
+          this.velocityY = Math.max(-11.0, this.velocityY - 14.0 * dt);
+          this.position.y += this.velocityY * dt;
+        } else {
+          // Subway Surfers Apex Hangtime: Soften gravity near jump peak (|vy| < 2.5 m/s)
+          const isNearApex = !this.isFastFalling && Math.abs(this.velocityY) < 2.5;
+          const currentGravity = isNearApex ? (CONFIG.APEX_GRAVITY || -34.0) : CONFIG.GRAVITY;
 
-        this.velocityY += currentGravity * dt;
-        this.position.y += this.velocityY * dt;
+          this.velocityY += currentGravity * dt;
+          this.position.y += this.velocityY * dt;
+        }
 
         if (this.position.y <= targetGroundY) {
           this.position.y = targetGroundY;
           this.velocityY = 0;
           this.isGrounded = true;
           this.isFastFalling = false;
+          this.isJetpackDescending = false;
 
           // Touchdown Squash and Stretch (0.09s impact feedback)
           this.landingSquashTimer = 0.09;
@@ -834,7 +848,18 @@ export class Player3D {
     const slideProgress = this.state === "sliding"
       ? Math.max(0, Math.min(1.0, 1.0 - (this.slideTimer / CONFIG.SLIDE_DURATION)))
       : 0;
-    this.bhairava.updateAnimation(this.state, time, speedRatio, this.hasJetpack, this.shootTimer, slideProgress, this.turnDirection, this.isLaneSwitching);
+    this.bhairava.updateAnimation(
+      this.state,
+      time,
+      speedRatio,
+      this.hasJetpack,
+      this.shootTimer,
+      slideProgress,
+      this.turnDirection,
+      this.isLaneSwitching,
+      this.isJetpackDescending,
+      dt
+    );
     this.bujji.update(time, this.turnDirection);
 
     // Laser beam vertical alignment during slide vs running

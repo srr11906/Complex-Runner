@@ -5,8 +5,8 @@
 
 import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js";
 import { CONFIG } from "../config.js?v=20261109_landing_recovery_v85";
-import { textureGen } from "../world/textureGenerator.js?v=20261207_rich_v94";
-import { assetLoader } from "./assetLoader3D.js?v=20261207_rich_v94";
+import { textureGen } from "../world/textureGenerator.js?v=20261228_batch3_v98";
+import { assetLoader } from "./assetLoader3D.js?v=20261228_batch3_v98";
 
 export class ObstacleFactory3D {
   constructor() {
@@ -23,49 +23,59 @@ export class ObstacleFactory3D {
         roughness: 0.28,
         metalness: 0.85
       }),
-      // 6 Distinct Luxury Glossy High-Contrast Train Materials for The Complex (Jewel-Tone + Rich Cream + 24K Gold accents)
+      // Cohesive Luxury Utopian Train Palettes for The Complex (Obsidian/Sapphire/Pearl/Teal + 24K Gold & Cyan)
       complexTrains: [
         {
           name: "royal_obsidian_gold",
-          body: new THREE.MeshStandardMaterial({ color: 0x0B1324, roughness: 0.18, metalness: 0.85 }),
+          body: new THREE.MeshStandardMaterial({ color: 0x0D1B2A, roughness: 0.20, metalness: 0.82 }),
           trim: new THREE.MeshStandardMaterial({ color: 0xFFB800, roughness: 0.18, metalness: 0.92 }),
-          roof: new THREE.MeshStandardMaterial({ color: 0x1E293B, roughness: 0.24, metalness: 0.78 }),
+          roof: new THREE.MeshStandardMaterial({ color: 0x1E293B, roughness: 0.26, metalness: 0.75 }),
           window: new THREE.MeshBasicMaterial({ color: 0x00E5FF })
         },
         {
-          name: "sapphire_cream",
-          body: new THREE.MeshStandardMaterial({ color: 0x1D4ED8, roughness: 0.18, metalness: 0.78 }),
-          trim: new THREE.MeshStandardMaterial({ color: 0xF7E7C4, roughness: 0.22, metalness: 0.65 }),
-          roof: new THREE.MeshStandardMaterial({ color: 0x172554, roughness: 0.24, metalness: 0.76 }),
+          name: "sapphire_gold",
+          body: new THREE.MeshStandardMaterial({ color: 0x1E40AF, roughness: 0.20, metalness: 0.78 }),
+          trim: new THREE.MeshStandardMaterial({ color: 0xFBBF24, roughness: 0.18, metalness: 0.90 }),
+          roof: new THREE.MeshStandardMaterial({ color: 0x0F172A, roughness: 0.26, metalness: 0.78 }),
           window: new THREE.MeshBasicMaterial({ color: 0x38BDF8 })
         },
         {
-          name: "imperial_ruby",
-          body: new THREE.MeshStandardMaterial({ color: 0xBE123C, roughness: 0.18, metalness: 0.78 }),
-          trim: new THREE.MeshStandardMaterial({ color: 0xFBBF24, roughness: 0.18, metalness: 0.92 }),
-          roof: new THREE.MeshStandardMaterial({ color: 0x4C0519, roughness: 0.26, metalness: 0.75 }),
-          window: new THREE.MeshBasicMaterial({ color: 0xFDE047 })
-        },
-        {
-          name: "cream_sovereign",
-          body: new THREE.MeshStandardMaterial({ color: 0xEAD4A8, roughness: 0.24, metalness: 0.55 }),
-          trim: new THREE.MeshStandardMaterial({ color: 0x1E3A8A, roughness: 0.22, metalness: 0.82 }),
-          roof: new THREE.MeshStandardMaterial({ color: 0x1E293B, roughness: 0.26, metalness: 0.78 }),
+          name: "pearl_cobalt",
+          body: new THREE.MeshStandardMaterial({ color: 0xCBD5E1, roughness: 0.22, metalness: 0.52 }),
+          trim: new THREE.MeshStandardMaterial({ color: 0x0284C7, roughness: 0.20, metalness: 0.82 }),
+          roof: new THREE.MeshStandardMaterial({ color: 0x0F172A, roughness: 0.26, metalness: 0.76 }),
           window: new THREE.MeshBasicMaterial({ color: 0x00E5FF })
         },
         {
-          name: "emerald_luxe",
-          body: new THREE.MeshStandardMaterial({ color: 0x047857, roughness: 0.18, metalness: 0.78 }),
-          trim: new THREE.MeshStandardMaterial({ color: 0xF7E7C4, roughness: 0.22, metalness: 0.68 }),
-          roof: new THREE.MeshStandardMaterial({ color: 0x022C22, roughness: 0.26, metalness: 0.75 }),
-          window: new THREE.MeshBasicMaterial({ color: 0x6EE7B7 })
+          name: "deep_teal_gold",
+          body: new THREE.MeshStandardMaterial({ color: 0x0F4C5C, roughness: 0.20, metalness: 0.80 }),
+          trim: new THREE.MeshStandardMaterial({ color: 0xFDE047, roughness: 0.18, metalness: 0.90 }),
+          roof: new THREE.MeshStandardMaterial({ color: 0x082F49, roughness: 0.26, metalness: 0.75 }),
+          window: new THREE.MeshBasicMaterial({ color: 0x67E8F9 })
+        }
+      ],
+      // Rugged Kalki Desert Salvage Train Palettes for Wasteland (High-Contrast Bronze/Steel/Rust + Amber Hazard)
+      wastelandTrains: [
+        {
+          name: "salvage_bronze",
+          body: new THREE.MeshStandardMaterial({ color: 0x4A3525, roughness: 0.58, metalness: 0.68 }),
+          trim: new THREE.MeshStandardMaterial({ color: 0xF59E0B, roughness: 0.34, metalness: 0.78 }),
+          roof: new THREE.MeshStandardMaterial({ color: 0x26211D, roughness: 0.68, metalness: 0.55 }),
+          window: new THREE.MeshBasicMaterial({ color: 0xFDE047 })
         },
         {
-          name: "cobalt_aqua",
-          body: new THREE.MeshStandardMaterial({ color: 0x0284C7, roughness: 0.18, metalness: 0.82 }),
-          trim: new THREE.MeshStandardMaterial({ color: 0xFFB800, roughness: 0.18, metalness: 0.92 }),
-          roof: new THREE.MeshStandardMaterial({ color: 0x0F172A, roughness: 0.24, metalness: 0.78 }),
-          window: new THREE.MeshBasicMaterial({ color: 0xFFFFFF })
+          name: "gunmetal_copper",
+          body: new THREE.MeshStandardMaterial({ color: 0x3F3F46, roughness: 0.50, metalness: 0.78 }),
+          trim: new THREE.MeshStandardMaterial({ color: 0xEA580C, roughness: 0.36, metalness: 0.72 }),
+          roof: new THREE.MeshStandardMaterial({ color: 0x1C1917, roughness: 0.66, metalness: 0.58 }),
+          window: new THREE.MeshBasicMaterial({ color: 0xFFB800 })
+        },
+        {
+          name: "oxidized_iron",
+          body: new THREE.MeshStandardMaterial({ color: 0x6B3624, roughness: 0.62, metalness: 0.62 }),
+          trim: new THREE.MeshStandardMaterial({ color: 0xFBBF24, roughness: 0.34, metalness: 0.78 }),
+          roof: new THREE.MeshStandardMaterial({ color: 0x27201B, roughness: 0.68, metalness: 0.52 }),
+          window: new THREE.MeshBasicMaterial({ color: 0xFEF08A })
         }
       ],
       complexRampSurface: new THREE.MeshStandardMaterial({
@@ -473,7 +483,7 @@ export class ObstacleFactory3D {
   }
 
   getNextTrainMaterialSet() {
-    if (this.currentTheme === "complex" && this.materials.complexTrains) {
+    if ((this.currentTheme === "complex" || this.currentTheme === "complex_beta") && this.materials.complexTrains) {
       this.complexTrainPaletteIndex = (this.complexTrainPaletteIndex || 0) + 1;
       const palette = this.materials.complexTrains[this.complexTrainPaletteIndex % this.materials.complexTrains.length];
       return {
@@ -481,6 +491,17 @@ export class ObstacleFactory3D {
         trim: palette.trim,
         roof: palette.roof,
         ramp: this.materials.complexRampSurface,
+        window: palette.window
+      };
+    }
+    if (this.materials.wastelandTrains) {
+      this.wastelandTrainPaletteIndex = (this.wastelandTrainPaletteIndex || 0) + 1;
+      const palette = this.materials.wastelandTrains[this.wastelandTrainPaletteIndex % this.materials.wastelandTrains.length];
+      return {
+        body: palette.body,
+        trim: palette.trim,
+        roof: palette.roof,
+        ramp: this.materials.rampSurface,
         window: palette.window
       };
     }
@@ -538,7 +559,8 @@ export class ObstacleFactory3D {
   }
 
   applyThemeFinishToGlbTrain(model, trainMats) {
-    if (!model || (this.currentTheme !== "complex" && this.currentTheme !== "complex_beta") || !trainMats) return;
+    if (!model || !trainMats) return;
+    const isComplex = this.currentTheme === "complex" || this.currentTheme === "complex_beta";
     const bodyCol = trainMats.body && trainMats.body.color ? trainMats.body.color : null;
     const trimCol = trainMats.trim && trainMats.trim.color ? trainMats.trim.color : null;
     const roofCol = trainMats.roof && trainMats.roof.color ? trainMats.roof.color : null;
@@ -558,26 +580,26 @@ export class ObstacleFactory3D {
       const isChassis = mName.includes("DarkChassis");
       if (!isHull && !isTrim && !isRoof && !isChassis) return;
 
-      const cacheKey = `${child.material.uuid}_${bodyHex}_${trimHex}_${roofHex}`;
+      const cacheKey = `${isComplex ? "cx" : "wl"}_${child.material.uuid}_${bodyHex}_${trimHex}_${roofHex}`;
       let cloned = this._complexTrainMatCache.get(cacheKey);
       if (!cloned) {
         cloned = child.material.clone();
         if (isHull && bodyCol) {
           cloned.color.copy(bodyCol);
-          cloned.metalness = trainMats.body.metalness !== undefined ? trainMats.body.metalness : 0.45;
-          cloned.roughness = trainMats.body.roughness !== undefined ? trainMats.body.roughness : 0.30;
+          cloned.metalness = trainMats.body.metalness !== undefined ? trainMats.body.metalness : (isComplex ? 0.72 : 0.65);
+          cloned.roughness = trainMats.body.roughness !== undefined ? trainMats.body.roughness : (isComplex ? 0.24 : 0.56);
         } else if (isTrim && trimCol) {
           cloned.color.copy(trimCol);
-          cloned.metalness = trainMats.trim.metalness !== undefined ? trainMats.trim.metalness : 0.65;
+          cloned.metalness = trainMats.trim.metalness !== undefined ? trainMats.trim.metalness : 0.80;
           cloned.roughness = trainMats.trim.roughness !== undefined ? trainMats.trim.roughness : 0.28;
         } else if (isRoof && roofCol) {
           cloned.color.copy(roofCol);
-          cloned.metalness = 0.55;
-          cloned.roughness = 0.35;
+          cloned.metalness = isComplex ? 0.70 : 0.55;
+          cloned.roughness = isComplex ? 0.28 : 0.65;
         } else if (isChassis) {
-          cloned.color.setHex(0x1E293B);
+          cloned.color.setHex(isComplex ? 0x0F172A : 0x1C1917);
           cloned.metalness = 0.72;
-          cloned.roughness = 0.38;
+          cloned.roughness = isComplex ? 0.30 : 0.62;
         }
         this._complexTrainMatCache.set(cacheKey, cloned);
       }
@@ -586,17 +608,24 @@ export class ObstacleFactory3D {
   }
 
   applyThemeFinishToGlbBarrier(model, variant) {
-    if (!model || (this.currentTheme !== "complex" && this.currentTheme !== "complex_beta")) return;
+    if (!model) return;
+    const isComplex = this.currentTheme === "complex" || this.currentTheme === "complex_beta";
     if (!this._complexBarrierMatCache) {
       this._complexBarrierMatCache = new Map();
     }
 
-    const paletteMap = {
-      hurdle: { hull: 0xDC2626, chassis: 0x0F172A, trim: 0xF2DFBA, emissive: 0xFBBF24 },
-      gate: { hull: 0x1E3A8A, chassis: 0x0F172A, trim: 0xF2DFBA, emissive: 0xFF2A5F },
-      blocker: { hull: 0x991B1B, chassis: 0x0F172A, trim: 0xF2DFBA, emissive: 0xFF3B30 }
+    // Distinct action-coded high-contrast palettes tailored to each biome
+    const complexPaletteMap = {
+      hurdle:  { hull: 0xF59E0B, chassis: 0x0F172A, trim: 0xFFFFFF, emissive: 0xFDE047, metal: 0.58, rough: 0.24 }, // Gold/Navy -> JUMP!
+      gate:    { hull: 0x0F2557, chassis: 0x0F172A, trim: 0xFFB800, emissive: 0xFF2A5F, metal: 0.72, rough: 0.22 }, // Sapphire/Gold/Magenta -> SLIDE!
+      blocker: { hull: 0x9F1239, chassis: 0x0F172A, trim: 0xFDE047, emissive: 0xFF3B30, metal: 0.62, rough: 0.26 }  // Crimson/Gold -> SWITCH!
     };
-    const pal = paletteMap[variant] || paletteMap.hurdle;
+    const wastelandPaletteMap = {
+      hurdle:  { hull: 0xEA580C, chassis: 0x292524, trim: 0xFDE047, emissive: 0xFBBF24, metal: 0.48, rough: 0.52 }, // Hazard Rust-Orange -> JUMP!
+      gate:    { hull: 0x334155, chassis: 0x1C1917, trim: 0xD97706, emissive: 0x00E5FF, metal: 0.72, rough: 0.48 }, // Steel/Copper/Cyan -> SLIDE!
+      blocker: { hull: 0x7F1D1D, chassis: 0x1C1917, trim: 0xF59E0B, emissive: 0xEF4444, metal: 0.55, rough: 0.58 }  // Oxidized Iron-Red -> SWITCH!
+    };
+    const pal = (isComplex ? complexPaletteMap : wastelandPaletteMap)[variant] || (isComplex ? complexPaletteMap.hurdle : wastelandPaletteMap.hurdle);
 
     model.traverse((child) => {
       if (!child.isMesh || !child.material) return;
@@ -607,22 +636,22 @@ export class ObstacleFactory3D {
       const isEmissive = mName.includes("Emissive");
       if (!isHull && !isChassis && !isTrim && !isEmissive) return;
 
-      const cacheKey = `${variant}_${child.material.uuid}`;
+      const cacheKey = `${isComplex ? "cx" : "wl"}_${variant}_${child.material.uuid}`;
       let cloned = this._complexBarrierMatCache.get(cacheKey);
       if (!cloned) {
         cloned = child.material.clone();
         if (isHull) {
           cloned.color.setHex(pal.hull);
-          cloned.metalness = 0.38;
-          cloned.roughness = 0.34;
+          cloned.metalness = pal.metal;
+          cloned.roughness = pal.rough;
         } else if (isChassis) {
           cloned.color.setHex(pal.chassis);
-          cloned.metalness = 0.65;
-          cloned.roughness = 0.38;
+          cloned.metalness = 0.68;
+          cloned.roughness = isComplex ? 0.30 : 0.60;
         } else if (isTrim) {
           cloned.color.setHex(pal.trim);
-          cloned.metalness = 0.42;
-          cloned.roughness = 0.32;
+          cloned.metalness = isComplex ? 0.75 : 0.58;
+          cloned.roughness = isComplex ? 0.22 : 0.42;
         } else if (isEmissive) {
           cloned.color.setHex(pal.emissive);
           if (cloned.emissive) cloned.emissive.setHex(pal.emissive);

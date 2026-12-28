@@ -28,7 +28,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800;900&family=Orbitron:wght@700;800;900&family=Rajdhani:wght@600;700&display=swap" rel="stylesheet">
 
   <!-- Master Stylesheet -->
-  <link rel="stylesheet" href="css/style.css?v=20261207_pwa_v92">
+  <link rel="stylesheet" href="css/style.css?v=20261228_score_v100">
 
   <!-- ES Module Import Map for Three.js -->
   <script type="importmap">
@@ -45,13 +45,11 @@
     <!-- WebGL 3D Canvas Viewport -->
     <div id="canvas-container"></div>
 
-    <!-- 0. Production Loading Screen (Kalki Holotape Telemetry Splash) -->
+    <!-- 0. Sleek Minimal Full-Screen Loading Splash (Zero Boxy Overlay) -->
     <div id="loading-screen" class="loading-overlay active">
-      <div class="loading-scan-grid" aria-hidden="true"></div>
+      <div class="loading-ambient-glow" aria-hidden="true"></div>
       <div class="loading-container">
-        <div class="loading-hud-tag">BUJJI OS // NEURAL UPLINK 2898 AD</div>
         <div class="loading-logo-box">
-          <div class="loading-orbital-ring" aria-hidden="true"></div>
           <img src="assets/ui/logo.svg?v=20260922_dystopian_salvage_v45" alt="Complex Runner Logo" class="loading-logo-img">
         </div>
         <div class="loading-progress-box">
@@ -59,7 +57,7 @@
             <div id="loading-bar-fill" class="loading-bar-fill" style="width: 0%;"></div>
           </div>
           <div class="loading-details">
-            <span id="loading-status-text" class="loading-status-text">INITIALIZING 3D ENGINE...</span>
+            <span id="loading-status-text" class="loading-status-text">INITIALIZING...</span>
             <span id="loading-pct-text" class="loading-pct-text">0%</span>
           </div>
         </div>
@@ -95,6 +93,7 @@
         <div class="hud-top-right">
           <div class="hud-stat-card">
             <div class="hud-stat-cell score-cell">
+              <span id="hud-combo-badge" class="hud-combo-badge" style="display: none;">2X</span>
               <span class="hud-label">SCORE</span>
               <span id="hud-score-val" class="hud-val-score">000000</span>
             </div>
@@ -178,6 +177,12 @@
             <div class="pill-col">
               <span class="pill-label">BOUNTY MODE</span>
               <span id="monster-toggle-status" class="pill-value text-emerald">ON</span>
+            </div>
+          </button>
+          <button id="btn-music-theme" class="menu-action-pill compact-pill interactive-ui" aria-label="Change Music Theme" title="Cycle Theme Music">
+            <div class="pill-col">
+              <span class="pill-label">MUSIC</span>
+              <span id="music-theme-label" class="pill-value text-cyan">DESERT</span>
             </div>
           </button>
           <button id="btn-install-pwa" class="menu-action-pill compact-pill pwa-install-pill interactive-ui" style="display: none;" aria-label="Install App" title="Install Complex Runner as App">
@@ -309,6 +314,9 @@
         <div class="card-actions">
           <button id="btn-resume" class="btn-squircle-primary">
             <span>RESUME</span>
+          </button>
+          <button id="btn-pause-music-theme" class="btn-squircle-secondary">
+            <span id="pause-music-theme-label">MUSIC: DESERT OVERDRIVE</span>
           </button>
           <button id="btn-restart" class="btn-squircle-secondary">
             <span>RESTART</span>
@@ -486,6 +494,6 @@
   </div>
 
   <!-- Main ES Module Script -->
-  <script type="module" src="js/script.js?v=20261207_rich_v94"></script>
+  <script type="module" src="js/script.js?v=20261228_score_v100"></script>
 </body>
 </html>

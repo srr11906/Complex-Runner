@@ -9,7 +9,7 @@ import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.m
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import * as BufferGeometryUtils from "three/addons/utils/BufferGeometryUtils.js";
 
-const ASSET_VERSION = "20261127_real3d_v87";
+const ASSET_VERSION = "20261228_batch3_v98";
 
 /**
  * Registered production .glb assets inside assets/models/.
@@ -70,7 +70,7 @@ export const ASSET_MANIFEST = {
 
 const NON_SHADOW_MAT_HINTS = ["flame", "halo", "plasma", "beam", "laser", "glow", "eye", "visor", "mist", "water", "aura", "thruster"];
 const NO_CAST_SHADOW_PREFIXES = ["pickup_", "env_"];
-const NO_CAST_SHADOW_KEYS = new Set(["collectible_unit_coin"]);
+const NO_CAST_SHADOW_KEYS = new Set(["collectible_unit_coin", "complex_colonnade_arch"]);
 const RIGGED_STATIC_KEYS = new Set([
   "hero_bhairava",
   "companion_bujji",
@@ -130,19 +130,6 @@ class AssetLoader3D {
         obj.castShadow = !isFx && !skipCast;
         obj.receiveShadow = !isFx && !skipCast;
 
-        // Eliminate coplanar Z-fighting on Complex waterfall terraces before static batching
-        if (key === "complex_cliff_terrace" && obj.name) {
-          if (obj.name.startsWith("TerraceMoss_")) {
-            obj.position.y += 0.24;
-            obj.scale.x *= 0.94;
-            obj.scale.z *= 0.94;
-            obj.updateMatrixWorld(true);
-          } else if (obj.name === "TerraceLedge_15") {
-            obj.position.y += 0.16;
-            obj.updateMatrixWorld(true);
-          }
-        }
-
         if (obj.material) {
           const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
           for (let i = 0; i < mats.length; i++) {
@@ -154,16 +141,19 @@ class AssetLoader3D {
             }
             // Crisp Alabaster White-Blue, 24K Gold & Vivid Emerald Finish for Complex GLBs
             if (key.startsWith("complex_") && m.name) {
-              if (m.name.startsWith("Cx_Marble")) {
+              if (m.name.startsWith("Cx_Marble") && !m.map) {
                 m.color.setHex(0xF6F9FD);
                 m.roughness = 0.24;
                 m.metalness = 0.10;
+              } else if (m.name.startsWith("Cx_Marble") && m.map) {
+                m.color.setHex(0xFFFFFF);
+                m.roughness = 0.24;
+                m.metalness = 0.08;
               } else if (m.name.startsWith("Cx_Gold")) {
                 m.color.setHex(0xFFB800);
                 m.roughness = 0.18;
                 m.metalness = 0.90;
               } else if (m.name.startsWith("Cx_Moss")) {
-                m.color.setHex(0x10B981);
                 m.polygonOffset = true;
                 m.polygonOffsetFactor = -1;
                 m.polygonOffsetUnits = -1;

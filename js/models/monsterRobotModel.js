@@ -10,8 +10,9 @@
  */
 
 import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js";
+import * as BufferGeometryUtils from "three/addons/utils/BufferGeometryUtils.js";
 import { CONFIG } from "../config.js?v=20261012_audio_atomic_v70";
-import { assetLoader } from "./assetLoader3D.js?v=20261207_rich_v94";
+import { assetLoader } from "./assetLoader3D.js?v=20261228_batch3_v98";
 
 const _tempVec = new THREE.Vector3();
 const _dir = new THREE.Vector3();
@@ -573,6 +574,58 @@ export class MonsterRobotModel {
             rightCalf: meshInstance.getObjectByName("rightCalf"),
             vacuumCore: meshInstance.getObjectByName("vacuumCore")
           } : null;
+          // Safe per-bone rigid batching for patrol sentinel (slashes ~31 -> ~14 draw calls)
+          if (this.parts.glbRig) {
+            const rig = this.parts.glbRig;
+            const keepSet = new Set([rig.vacuumCore].filter(Boolean));
+            const bones = [rig.hips, rig.torso, rig.head, rig.leftArm, rig.rightArm, rig.leftLeg, rig.leftCalf, rig.rightLeg, rig.rightCalf].filter(Boolean);
+            for (let bi = 0; bi < bones.length; bi++) {
+              const bone = bones[bi];
+              const buckets = new Map();
+              const directs = [];
+              for (let ci = 0; ci < bone.children.length; ci++) {
+                const ch = bone.children[ci];
+                if (!ch.isMesh || keepSet.has(ch) || !ch.geometry || !ch.material || Array.isArray(ch.material)) continue;
+                const attrs = Object.keys(ch.geometry.attributes || {}).sort().join(",");
+                if (!attrs) continue;
+                directs.push(ch);
+                const k = `${ch.material.uuid}|${ch.castShadow ? 1 : 0}|${ch.receiveShadow ? 1 : 0}|${ch.geometry.index ? 1 : 0}|${attrs}`;
+                let b = buckets.get(k);
+                if (!b) { b = { material: ch.material, castShadow: ch.castShadow, receiveShadow: ch.receiveShadow, meshes: [] }; buckets.set(k, b); }
+                b.meshes.push(ch);
+              }
+              if (directs.length <= 1 || buckets.size >= directs.length) continue;
+              const created = [];
+              const temps = [];
+              let ok = true;
+              for (const b of buckets.values()) {
+                if (b.meshes.length === 1) continue;
+                const geos = b.meshes.map((src) => {
+                  src.updateMatrix();
+                  const g = src.geometry.clone();
+                  g.applyMatrix4(src.matrix);
+                  temps.push(g);
+                  return g;
+                });
+                const merged = BufferGeometryUtils.mergeGeometries(geos, false);
+                if (!merged) { ok = false; break; }
+                const mesh = new THREE.Mesh(merged, b.material);
+                mesh.name = `${bone.name}_${b.material.name || "merged"}`;
+                mesh.castShadow = b.castShadow;
+                mesh.receiveShadow = b.receiveShadow;
+                created.push({ mesh, remove: b.meshes });
+              }
+              if (ok) {
+                for (const c of created) {
+                  for (const r of c.remove) bone.remove(r);
+                  bone.add(c.mesh);
+                }
+              } else {
+                for (const c of created) c.mesh.geometry.dispose();
+              }
+              for (const g of temps) g.dispose();
+            }
+          }
           // Hide procedural body meshes while keeping rigged bones for math
           if (this.parts.hips) this.parts.hips.visible = false;
         }
@@ -921,7 +974,11 @@ export class MonsterRobotModel {
         if (window.gameEngine3D) {
           const reward = this.bountyBeacon.userData.rewardUnits || 25000;
           window.gameEngine3D.units += reward;
-          window.gameEngine3D.score += reward;
+          if (window.gameEngine3D.recordUnitRewardScore) {
+            window.gameEngine3D.recordUnitRewardScore(reward, 4);
+          } else {
+            window.gameEngine3D.score += Math.round(reward * 0.15);
+          }
           window.gameEngine3D.showFloatingBountyBanner(`◈ +${reward.toLocaleString()} BOUNTY SECURED!`, "boss");
           window.gameEngine3D.safeAudio("playPowerup");
           window.gameEngine3D.safeAudio("playDialogue", "complex");
@@ -1001,7 +1058,11 @@ export class MonsterRobotModel {
         coin.visible = false;
         if (window.gameEngine3D) {
           window.gameEngine3D.units += CONFIG.UNITS_PER_COIN;
-          window.gameEngine3D.score += CONFIG.UNITS_PER_COIN;
+          if (window.gameEngine3D.recordCoinScore) {
+            window.gameEngine3D.recordCoinScore(1);
+          } else {
+            window.gameEngine3D.score += 100;
+          }
           window.gameEngine3D.safeAudio("playCoin", 1);
         }
       }

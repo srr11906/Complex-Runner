@@ -6,7 +6,7 @@
 
 import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js";
 import { CONFIG } from "../config.js?v=20261011_production_v60";
-import { assetLoader } from "./assetLoader3D.js?v=20261207_rich_v94";
+import { assetLoader } from "./assetLoader3D.js?v=20261228_batch3_v98";
 
 export class CollectibleFactory3D {
   constructor() {
@@ -162,10 +162,10 @@ export class CollectibleFactory3D {
       coinVertexConduit: new THREE.BoxGeometry(0.018, 0.08, 0.045),
       coinCenterDot: new THREE.SphereGeometry(0.05, 8, 8),
 
-      // Orbital Bubbles
-      bubbleSphere: new THREE.SphereGeometry(0.72, 18, 14),
-      bubbleRingMajor: new THREE.TorusGeometry(0.76, 0.022, 8, 28),
-      bubbleRingMinor: new THREE.TorusGeometry(0.76, 0.016, 8, 28),
+      // Orbital Bubbles (sized cleanly to wrap all 3D power-up GLBs with margin)
+      bubbleSphere: new THREE.SphereGeometry(0.82, 18, 14),
+      bubbleRingMajor: new THREE.TorusGeometry(0.86, 0.022, 8, 28),
+      bubbleRingMinor: new THREE.TorusGeometry(0.86, 0.016, 8, 28),
 
       // Magnet Geometries
       magnetArch: new THREE.TorusGeometry(0.34, 0.085, 12, 28, Math.PI),
@@ -356,7 +356,8 @@ export class CollectibleFactory3D {
         targetWidth: 1.05
       });
       if (magnetModel) {
-        magnetModel.position.set(0, 0, 0);
+        const h = magnetModel.userData?.scaledSize?.y || 1.18;
+        magnetModel.position.set(0, -h * 0.5, 0);
         group.add(magnetModel);
       }
     } else {
@@ -410,7 +411,8 @@ export class CollectibleFactory3D {
         targetWidth: 1.05
       });
       if (batteryModel) {
-        batteryModel.position.set(0, 0.05, 0);
+        const h = batteryModel.userData?.scaledSize?.y || 1.25;
+        batteryModel.position.set(0, -h * 0.5, 0);
         group.add(batteryModel);
       }
     } else {
@@ -465,7 +467,8 @@ export class CollectibleFactory3D {
         targetWidth: 1.05
       });
       if (shieldModel) {
-        shieldModel.position.set(0, 0, 0);
+        const h = shieldModel.userData?.scaledSize?.y || 1.15;
+        shieldModel.position.set(0, -h * 0.5, 0);
         group.add(shieldModel);
       }
     } else {
@@ -517,7 +520,8 @@ export class CollectibleFactory3D {
         targetWidth: 1.15
       });
       if (starModel) {
-        starModel.position.set(0, 0, 0);
+        const h = starModel.userData?.scaledSize?.y || 1.15;
+        starModel.position.set(0, -h * 0.5, 0);
         group.add(starModel);
       }
     } else {

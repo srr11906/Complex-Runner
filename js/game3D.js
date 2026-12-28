@@ -5,16 +5,16 @@
 
 import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js";
 import { CONFIG } from "./config.js?v=20261109_landing_recovery_v85";
-import { AudioManager3D } from "./audio.js?v=20261207_perf_v91";
+import { AudioManager3D } from "./audio.js?v=20261224_coin_jet_audio_v95";
 import { InputManager3D } from "./input.js?v=20261109_landing_recovery_v85";
-import { Player3D } from "./player3D.js?v=20261207_perf_v91";
-import { Environment3D } from "./world/environment.js?v=20261207_rich_v94";
-import { TrackSegmentPool3D } from "./world/segmentPool.js?v=20261207_rich_v94";
-import { CameraManager3D } from "./cameraManager.js?v=20261109_landing_recovery_v85";
+import { Player3D } from "./player3D.js?v=20261228_batch3_v98";
+import { Environment3D } from "./world/environment.js?v=20261228_batch3_v98";
+import { TrackSegmentPool3D } from "./world/segmentPool.js?v=20261228_polish_v99";
+import { CameraManager3D } from "./cameraManager.js?v=20261224_coin_jet_audio_v95";
 import { CollisionManager3D } from "./collision3D.js?v=20261207_magnet_fix_v90";
-import { MonsterRobotModel } from "./models/monsterRobotModel.js?v=20261207_rich_v94";
+import { MonsterRobotModel } from "./models/monsterRobotModel.js?v=20261228_score_v100";
 import { BountyManager } from "./bountyManager.js?v=20261109_landing_recovery_v85";
-import { assetLoader } from "./models/assetLoader3D.js?v=20261207_rich_v94";
+import { assetLoader } from "./models/assetLoader3D.js?v=20261228_batch3_v98";
 
 export const GameState3D = {
   MENU: "menu",
@@ -30,6 +30,13 @@ export class GameEngine3D {
     this.gameMode = savedMode === "endless" ? "endless" : "heist";
     this.score = 0;
     this.units = 0;
+    this.comboCount = 0;
+    this.comboMultiplier = 1;
+    this.comboTimer = 0;
+    this.comboMaxTimer = 4.0;
+    this.maxCombo = 1;
+    this._wasOnRoof = false;
+    this._lastComboMult = null;
     this.highScore = parseInt(localStorage.getItem("prabhas3DHighScore") || "0", 10);
     this.vaultUnits = parseInt(localStorage.getItem("prabhas3DVaultUnits") || "0", 10);
     this.hasAchievedHeist = false;
@@ -125,6 +132,7 @@ export class GameEngine3D {
     this.bindUi();
     this.setGameMode(this.gameMode);
     this.updateMonsterToggleUI();
+    this.updateMusicThemeUI();
     this.updateMenuStats();
     this.updateHud();
     this.showScreen(GameState3D.MENU);
@@ -159,7 +167,7 @@ export class GameEngine3D {
         }
       } else {
         this._isTabHidden = false;
-        if (this.audio && this.state === GameState3D.PLAYING) {
+        if (this.audio && !this.audio.isMuted && (this.state === GameState3D.PLAYING || this.state === GameState3D.MENU)) {
           this.audio.ensureContext();
         }
         this._wakeRenderLoop();
@@ -381,6 +389,7 @@ export class GameEngine3D {
       // In-Game HUD
       hud: document.getElementById("game-hud"),
       hudScore: document.getElementById("hud-score-val"),
+      hudCombo: document.getElementById("hud-combo-badge"),
       hudUnits: document.getElementById("hud-units-val"),
       hudGoalPill: document.getElementById("hud-goal-pill"),
       hudGoalPct: document.getElementById("hud-goal-pct"),
@@ -391,6 +400,10 @@ export class GameEngine3D {
       menuVaultUnits: document.getElementById("menu-vault-units-val"),
       btnMenuSound: document.getElementById("btn-menu-sound-toggle"),
       menuSoundIcon: document.getElementById("menu-sound-icon-img"),
+      btnMusicTheme: document.getElementById("btn-music-theme"),
+      musicThemeLabel: document.getElementById("music-theme-label"),
+      btnPauseMusicTheme: document.getElementById("btn-pause-music-theme"),
+      pauseMusicThemeLabel: document.getElementById("pause-music-theme-label"),
 
       // Stacked Power-Up Badges (Bottom Left)
       badgeJetpack: document.getElementById("badge-jetpack"),
@@ -578,6 +591,36 @@ export class GameEngine3D {
         updateAudioIcons(isMuted);
       });
     }
+    if (this.dom.btnMusicTheme) {
+      this.dom.btnMusicTheme.addEventListener("click", () => {
+        this.cycleMusicTheme();
+      });
+    }
+    if (this.dom.btnPauseMusicTheme) {
+      this.dom.btnPauseMusicTheme.addEventListener("click", () => {
+        this.cycleMusicTheme();
+      });
+    }
+  }
+
+  cycleMusicTheme() {
+    if (!this.audio || typeof this.audio.cycleMusicTheme !== "function") return;
+    this.audio.cycleMusicTheme();
+    this.updateMusicThemeUI();
+  }
+
+  updateMusicThemeUI() {
+    const theme = this.audio?.getCurrentTheme?.();
+    if (!theme) return;
+    if (this.dom.musicThemeLabel) {
+      this.dom.musicThemeLabel.textContent = theme.shortLabel || theme.label.toUpperCase();
+    }
+    if (this.dom.btnMusicTheme) {
+      this.dom.btnMusicTheme.title = `Theme: ${theme.label} — ${theme.mood} (${theme.bpm} BPM)`;
+    }
+    if (this.dom.pauseMusicThemeLabel) {
+      this.dom.pauseMusicThemeLabel.textContent = `MUSIC: ${theme.label.toUpperCase()}`;
+    }
   }
 
   setGameMode(mode) {
@@ -632,10 +675,16 @@ export class GameEngine3D {
 
   startNewGame(mapTheme = null) {
     this.safeAudio("init");
-    this.safeAudio("playMusic");
+    this.safeAudio("playMusic", true);
     this.safeAudio("playDialogue", "bujji");
     this.score = 0;
     this.units = 0;
+    this.comboCount = 0;
+    this.comboMultiplier = 1;
+    this.comboTimer = 0;
+    this.maxCombo = 1;
+    this._wasOnRoof = false;
+    this._lastComboMult = null;
     this.hasAchievedHeist = false;
     this.currentSpeed = CONFIG.INITIAL_SPEED;
     this.runDuration = 0;
@@ -995,15 +1044,6 @@ export class GameEngine3D {
     const pctText = this.dom.loadingPct || document.getElementById("loading-pct-text");
     const statusText = this.dom.loadingStatus || document.getElementById("loading-status-text");
 
-    let progress = 0;
-    const stages = [
-      "CALIBRATING NEURAL LINK...",
-      "SYNCHRONIZING BHAIRAVA KINEMATICS...",
-      "LOADING 3D GLB ASSETS (TRAINS & BARRICADES)...",
-      "WARMING PLASMA GAUNTLETS...",
-      "COMPLEX RUNNER INITIALIZED"
-    ];
-
     const updateDisplay = (pct, text) => {
       if (fill) fill.style.width = `${pct}%`;
       if (pctText) pctText.textContent = `${pct}%`;
@@ -1011,10 +1051,9 @@ export class GameEngine3D {
     };
 
     // Preload all 38 3D GLB assets in parallel with real progress callback
-    assetLoader.preloadAll((completed, total, currentKey) => {
+    assetLoader.preloadAll((completed, total) => {
       const realPct = Math.floor((completed / total) * 85);
-      const cleanKey = currentKey.replace(/_/g, " ").toUpperCase();
-      updateDisplay(realPct, `LOADING ASSET (${completed}/${total}): ${cleanKey}...`);
+      updateDisplay(realPct, realPct < 45 ? "LOADING WORLD..." : "LOADING ASSETS...");
     }).then(() => {
       if (this.state === GameState3D.MENU && this.trackPool) {
         this.trackPool.reset(true);
@@ -1026,7 +1065,7 @@ export class GameEngine3D {
         if (finishPct >= 100) {
           finishPct = 100;
           clearInterval(finishInterval);
-          updateDisplay(100, "COMPLEX RUNNER INITIALIZED");
+          updateDisplay(100, "READY");
           setTimeout(() => {
             if (loadingScreen) {
               loadingScreen.classList.remove("active");
@@ -1376,10 +1415,45 @@ export class GameEngine3D {
     this.updateBountyBoard();
   }
 
+  getComboMultiplier(count = this.comboCount) {
+    if (count >= 35) return 5;
+    if (count >= 22) return 4;
+    if (count >= 12) return 3;
+    if (count >= 5) return 2;
+    return 1;
+  }
+
+  addComboAction(weight = 1) {
+    this.comboCount += weight;
+    this.comboTimer = this.comboMaxTimer;
+    this.comboMultiplier = this.getComboMultiplier(this.comboCount);
+    if (this.comboMultiplier > this.maxCombo) {
+      this.maxCombo = this.comboMultiplier;
+    }
+  }
+
+  resetCombo() {
+    this.comboCount = 0;
+    this.comboMultiplier = 1;
+    this.comboTimer = 0;
+  }
+
+  recordCoinScore(weight = 1) {
+    const mult = this.player?.hasMultiplier ? 2 : 1;
+    this.addComboAction(weight);
+    this.score += 100 * mult * this.comboMultiplier;
+  }
+
+  recordUnitRewardScore(rewardUnits, comboWeight = 4) {
+    this.addComboAction(comboWeight);
+    // rewardUnits already includes the active 2X multiplier where applicable
+    this.score += Math.round(rewardUnits * 0.15) * this.comboMultiplier;
+  }
+
   onContractComplete(contract, reward) {
     this.units += reward;
-    this.score += reward;
-    this.audio.playDialogue("complex");
+    this.recordUnitRewardScore(reward, 4);
+    this.safeAudio("playDialogue", "complex");
     this.showFloatingBountyBanner(`🏆 CONTRACT COMPLETED: ${contract.title}`);
     this.updateBountyBoard();
   }
@@ -1467,6 +1541,19 @@ export class GameEngine3D {
     if (this._lastScore !== scoreStr) {
       if (this.dom.hudScore) this.dom.hudScore.textContent = scoreStr;
       this._lastScore = scoreStr;
+    }
+    const comboMult = this.comboMultiplier || 1;
+    if (this._lastComboMult !== comboMult) {
+      if (this.dom.hudCombo) {
+        if (comboMult > 1) {
+          this.dom.hudCombo.style.display = "inline-flex";
+          this.dom.hudCombo.textContent = `${comboMult}X`;
+          this.dom.hudCombo.className = `hud-combo-badge combo-tier-${comboMult}`;
+        } else {
+          this.dom.hudCombo.style.display = "none";
+        }
+      }
+      this._lastComboMult = comboMult;
     }
     
     // Mode-Aware Units & Complex Goal Progress Bar
@@ -1750,8 +1837,17 @@ export class GameEngine3D {
     }
 
     // 1. Progression & Multi-Tier Difficulty Speed Scaling (Subway Surfers gamemodes.json)
+    if (this.comboTimer > 0) {
+      this.comboTimer -= dt;
+      if (this.comboTimer <= 0) {
+        this.resetCombo();
+      }
+    }
     const mult = this.player.hasMultiplier ? 2 : 1;
-    this.score += dt * this.currentSpeed * 1.5 * mult;
+    const speedSpan = Math.max(1, CONFIG.MAX_SPEED - CONFIG.INITIAL_SPEED);
+    const speedRatio = Math.min(1, Math.max(0, (this.currentSpeed - CONFIG.INITIAL_SPEED) / speedSpan));
+    const speedTierMult = 1.0 + speedRatio * 1.5; // 1.0x at start -> 2.5x at peak speed
+    this.score += dt * this.currentSpeed * 1.5 * speedTierMult * mult;
 
     this.runDuration = (this.runDuration || 0) + dt;
     const t = this.runDuration;
@@ -1789,7 +1885,8 @@ export class GameEngine3D {
       this.currentSpeed,
       this.player.state === "sliding",
       this.player.isLaneSwitching,
-      this.player.turnDirection
+      this.player.turnDirection,
+      this.player.isJetpackDescending
     );
 
     if (this.rimLight && this.rimLightTarget) {
@@ -1812,6 +1909,7 @@ export class GameEngine3D {
 
         if (this.player.hasShield) {
           // Shield absorbs collision
+          this.resetCombo();
           this.player.breakShield();
           this.safeAudio("playShieldBreak");
           this.cameraManager.shake(0.55);
@@ -1824,6 +1922,7 @@ export class GameEngine3D {
             this.player.velocityY = 1.8;
           }
         } else if (this.player.invulnerableTimer <= 0) {
+          this.resetCombo();
           if (this.player.healAidTimer > 0) {
             // Second hit during the 5-second Bujji Aid recovery window -> Run Ends!
             this.safeAudio("playHit");
@@ -1871,7 +1970,7 @@ export class GameEngine3D {
             reward *= mult;
           }
           this.units += reward;
-          this.score += reward;
+          this.recordUnitRewardScore(reward, 4);
           this.showFloatingBountyBanner(`🎯 ${hitResult.targetName || "TARGET"} CAPTURED! +${reward.toLocaleString()} U`, "bounty");
           this.safeAudio("playPowerup");
           this.cameraManager.shake(0.35);
@@ -1888,7 +1987,7 @@ export class GameEngine3D {
             reward *= mult;
           }
           this.units += reward;
-          this.score += reward;
+          this.recordUnitRewardScore(reward, 4);
           this.showFloatingBountyBanner(`📦 BOUNTY STASH BREACHED! +${reward.toLocaleString()} U`, "bounty");
           this.safeAudio("playPowerup");
           this.cameraManager.shake(0.35);
@@ -1900,7 +1999,7 @@ export class GameEngine3D {
           if (beacon.mesh) beacon.mesh.visible = false;
           const reward = (hitResult.rewardUnits || 15000) * mult;
           this.units += reward;
-          this.score += reward;
+          this.recordUnitRewardScore(reward, 4);
           if (this.bountyManager) {
             this.bountyManager.progressContract("reach_streak", this.bountyManager.streakCount + 1, true);
           }
@@ -1909,15 +2008,29 @@ export class GameEngine3D {
           this.cameraManager.shake(0.4);
         }
       } else if (hitResult.type === "slide_cleared") {
-        const bonus = 250 * mult;
+        this.addComboAction(2);
+        const bonus = 250 * mult * this.comboMultiplier;
         this.score += bonus;
         this.triggerHudPunch();
       } else if (hitResult.type === "jump_cleared") {
-        const bonus = 250 * mult;
+        this.addComboAction(2);
+        const bonus = 250 * mult * this.comboMultiplier;
         this.score += bonus;
         this.triggerHudPunch();
       }
     }
+
+    // 5b. Rooftop Run Bonus (reward staying on elevated train/skiff roofs)
+    const onRoof = !this.player.hasJetpack && this.player.isGrounded && this.player.groundElevation >= 3.5;
+    if (onRoof) {
+      if (!this._wasOnRoof && this.player.invulnerableTimer <= 0) {
+        this.addComboAction(2);
+        this.score += 150 * mult * this.comboMultiplier;
+        this.triggerHudPunch();
+      }
+      this.score += dt * this.currentSpeed * 0.8 * mult * this.comboMultiplier;
+    }
+    this._wasOnRoof = onRoof;
 
     // 6. Collectible Item Pickup & Magnet Attraction (Spatially Filtered around Player)
     const activeCollectibles = this.trackPool.getAllActiveCollectibles(this.player.hasJetpack, this.player.position.z);
@@ -1928,7 +2041,7 @@ export class GameEngine3D {
         const prevUnits = this.units;
         const addUnits = item.points * mult;
         this.units += addUnits;
-        this.score += addUnits;
+        this.recordCoinScore(1);
         this.safeAudio("playCoin", mult);
         this.triggerHudPunch();
 
@@ -1944,6 +2057,8 @@ export class GameEngine3D {
           return;
         }
       } else if (item.type === "powerup") {
+        this.addComboAction(2);
+        this.score += 200 * mult * this.comboMultiplier;
         this.safeAudio("playPowerup");
         const dur = this.getPowerupDuration(item.powerupType);
         if (item.powerupType === "magnet") {
@@ -1969,16 +2084,16 @@ export class GameEngine3D {
       }
     }
 
-    // 7. Monster Robots: Mini every 150k, Apex every 400k, Nothing after 900k in 1M Heist mode
+    // 7. Monster Robots: Mini every 150k Units, Apex every 400k Units, Nothing after 900k Units in 1M Heist mode
     if (this.monsterRobots && this.monsterEnabled) {
       const aheadDist = CONFIG.MONSTER_ROBOT ? CONFIG.MONSTER_ROBOT.AHEAD_DISTANCE : 38.0;
       const miniInterval = CONFIG.MONSTER_ROBOT?.MINI_INTERVAL || 150000;
       const apexInterval = CONFIG.MONSTER_ROBOT?.APEX_INTERVAL || 400000;
-      const isPastHeistLimit = this.gameMode === "heist" && this.score >= (CONFIG.MONSTER_ROBOT?.HEIST_MAX_SPAWN_SCORE || 900000);
+      const isPastHeistLimit = this.gameMode === "heist" && this.units >= (CONFIG.MONSTER_ROBOT?.HEIST_MAX_SPAWN_SCORE || 900000);
 
       if (!isPastHeistLimit) {
-        const currentApexMilestone = Math.floor(this.score / apexInterval);
-        const currentMiniMilestone = Math.floor(this.score / miniInterval);
+        const currentApexMilestone = Math.floor(this.units / apexInterval);
+        const currentMiniMilestone = Math.floor(this.units / miniInterval);
 
         // Apex boss every 400k (e.g. 400k, 800k)
         if (currentApexMilestone > this.lastApexMilestone) {

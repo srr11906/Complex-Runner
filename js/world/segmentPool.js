@@ -6,11 +6,11 @@
 
 import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js";
 import { CONFIG } from "../config.js?v=20261109_landing_recovery_v85";
-import { ObstacleFactory3D } from "../models/obstacleModels.js?v=20261207_rich_v94";
-import { CollectibleFactory3D } from "../models/collectibleModels.js?v=20261207_rich_v94";
+import { ObstacleFactory3D } from "../models/obstacleModels.js?v=20261228_polish_v99";
+import { CollectibleFactory3D } from "../models/collectibleModels.js?v=20261228_polish_v99";
 import { BountyModelFactory } from "../models/bountyModels.js?v=20261207_rich_v94";
-import { textureGen } from "./textureGenerator.js?v=20261207_rich_v94";
-import { assetLoader } from "../models/assetLoader3D.js?v=20261207_rich_v94";
+import { textureGen } from "./textureGenerator.js?v=20261228_batch3_v98";
+import { assetLoader } from "../models/assetLoader3D.js?v=20261228_batch3_v98";
 
 export class TrackSegmentPool3D {
   constructor(scene) {
@@ -42,6 +42,12 @@ export class TrackSegmentPool3D {
     this.entryQueue = [];
     this.mirrorProbability = 0.50; // Procedural horizontal symmetry (50% left-right inversion)
     this.isLandingScheduled = false;
+
+    // Smart Coin Director state (guided single-lane ribbons, weaving sky waves, brief breathers)
+    this._lastCoinLane = 1;
+    this._emptyCoinChunkStreak = 0;
+    this._lastSkyLane = 1;
+    this._emptySkyChunkStreak = 0;
 
     this.initWeightedSchedulerTable();
 
@@ -218,9 +224,15 @@ export class TrackSegmentPool3D {
     const roadWidth = 13.6;
 
     // Shared Track & Architecture Geometries
+    const terrainSandGeo = new THREE.PlaneGeometry(280, length);
+    const sUv = terrainSandGeo.attributes.uv;
+    for (let i = 0; i < sUv.count; i++) {
+      // Exact 25m x 25m square sand tiles on 280m x 60m strip (eliminates horizontal stretching!)
+      sUv.setXY(i, sUv.getX(i) * (280 / 25), sUv.getY(i) * (length / 25));
+    }
     this.geometries = {
-      terrainSand: new THREE.PlaneGeometry(280, length),
-      duneGeo: new THREE.SphereGeometry(24, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2),
+      terrainSand: terrainSandGeo,
+      duneGeo: new THREE.SphereGeometry(24, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2),
       driftGeo: new THREE.CylinderGeometry(1.6, 2.8, 0.16, 8, 1, false),
       rockGeo: new THREE.DodecahedronGeometry(4.5, 0),
       pipeGeo: new THREE.CylinderGeometry(1.2, 1.2, 24.0, 8),
@@ -231,7 +243,7 @@ export class TrackSegmentPool3D {
       curbRing: new THREE.TorusGeometry(0.24, 0.05, 6, 12),
       container: new THREE.BoxGeometry(6.5, 4.2, 12.0),
       shanty1: new THREE.BoxGeometry(9.0, 10.0, 15.0),
-      shantyFooting1: new THREE.BoxGeometry(9.6, 2.5, 15.6),
+      shantyFooting1: new THREE.BoxGeometry(9.6, 4.5, 15.6),
       roof1: new THREE.PlaneGeometry(12.0, 17.0),
       tarpGeo: new THREE.PlaneGeometry(8.5, 6.0),
       ventDuct: new THREE.TorusGeometry(0.8, 0.28, 8, 12, Math.PI / 2),
@@ -239,7 +251,7 @@ export class TrackSegmentPool3D {
       acShelf: new THREE.BoxGeometry(1.8, 0.12, 1.4),
       acStrut: new THREE.CylinderGeometry(0.04, 0.04, 1.2, 4),
       shanty2: new THREE.BoxGeometry(10.0, 18.0, 16.0),
-      shantyFooting2: new THREE.BoxGeometry(10.6, 2.5, 16.6),
+      shantyFooting2: new THREE.BoxGeometry(10.6, 4.5, 16.6),
       mast: new THREE.CylinderGeometry(0.16, 0.3, 14, 6),
       beacon: new THREE.SphereGeometry(0.38, 6, 6),
       antennaSpire: new THREE.CylinderGeometry(0.04, 0.1, 4.0, 4),
@@ -249,7 +261,7 @@ export class TrackSegmentPool3D {
       signFrame: new THREE.BoxGeometry(5.6, 0.15, 0.15),
       signArm: new THREE.BoxGeometry(2.4, 0.15, 0.15),
       shanty3: new THREE.BoxGeometry(8.5, 12.0, 14.0),
-      shantyFooting3: new THREE.BoxGeometry(9.2, 2.5, 14.6),
+      shantyFooting3: new THREE.BoxGeometry(9.2, 4.5, 14.6),
       cistern: new THREE.CylinderGeometry(2.0, 2.0, 3.5, 10),
       pylonPole: new THREE.CylinderGeometry(0.18, 0.26, 15.0, 6),
       pylonArm: new THREE.BoxGeometry(2.4, 0.18, 0.18),
@@ -302,6 +314,10 @@ export class TrackSegmentPool3D {
     this.lastSpawnEndPositions = {};
     this.entryQueue = [];
     this.isLandingScheduled = false;
+    this._lastCoinLane = 1;
+    this._emptyCoinChunkStreak = 0;
+    this._lastSkyLane = 1;
+    this._emptySkyChunkStreak = 0;
 
     for (let i = 0; i < 2; i++) {
       this.spawnChunk(true);
@@ -648,7 +664,8 @@ export class TrackSegmentPool3D {
       if (side === 1 && assetLoader.has("complex_colonnade_arch")) {
         const spanArch = assetLoader.createInstance("complex_colonnade_arch", {
           targetWidth: 22.0,
-          freezeStatic: true
+          freezeStatic: true,
+          noCastShadow: true
         });
         if (spanArch) {
           spanArch.position.set(0, 0, 32.0);
@@ -743,7 +760,7 @@ export class TrackSegmentPool3D {
           chunkRoot.add(mainShanty);
 
           const footing = new THREE.Mesh(this.geometries.shantyFooting1, this.materials.shantyFooting);
-          footing.position.set(mainShanty.position.x, 0.75, bZ);
+          footing.position.set(mainShanty.position.x, -0.25, bZ);
           this.freezeStatic(footing);
           chunkRoot.add(footing);
 
@@ -817,7 +834,7 @@ export class TrackSegmentPool3D {
           chunkRoot.add(tower);
 
           const footing = new THREE.Mesh(this.geometries.shantyFooting2, this.materials.shantyFooting);
-          footing.position.set(tower.position.x, 0.75, bZ);
+          footing.position.set(tower.position.x, -0.25, bZ);
           this.freezeStatic(footing);
           chunkRoot.add(footing);
 
@@ -884,7 +901,7 @@ export class TrackSegmentPool3D {
 
         // Grounding Foundation Footing
         const footing = new THREE.Mesh(this.geometries.shantyFooting3, this.materials.shantyFooting);
-        footing.position.set(baseBuilding.position.x, 0.75, bZ);
+        footing.position.set(baseBuilding.position.x, -0.25, bZ);
         this.freezeStatic(footing);
         chunkRoot.add(footing);
 
@@ -1138,14 +1155,53 @@ export class TrackSegmentPool3D {
   }
 
   /**
+   * Smart Coin Director: picks an intentional next lane, favoring weaving lane shifts
+   * over repeating the same track endlessly.
+   */
+  _pickNextCoinLane(candidates = [0, 1, 2]) {
+    if (!candidates || candidates.length === 0) return 1;
+    if (candidates.length === 1) {
+      this._lastCoinLane = candidates[0];
+      return candidates[0];
+    }
+    const others = candidates.filter((idx) => idx !== this._lastCoinLane);
+    let chosen;
+    if (others.length > 0 && Math.random() < 0.72) {
+      chosen = others[Math.floor(Math.random() * others.length)];
+    } else {
+      chosen = candidates[Math.floor(Math.random() * candidates.length)];
+    }
+    this._lastCoinLane = chosen;
+    return chosen;
+  }
+
+  /**
+   * Occasional coin-free breathing gap (~15%) so coins feel earned and varied.
+   * Never creates two consecutive empty chunks.
+   */
+  _shouldGiveCoinBreather(chance = 0.15) {
+    if (this._emptyCoinChunkStreak >= 1) {
+      this._emptyCoinChunkStreak = 0;
+      return false;
+    }
+    if (Math.random() < chance) {
+      this._emptyCoinChunkStreak++;
+      return true;
+    }
+    this._emptyCoinChunkStreak = 0;
+    return false;
+  }
+
+  /**
    * Subway Surfers LandingChunkHelper:
    * Enqueues a guaranteed safe runway with zero ground obstacles when descending from Jetpack flight
    */
   scheduleLandingChunk() {
     this.entryQueue.push((chunkData, lanes) => {
-      this.spawnCoinLine(chunkData, lanes[1], 4, 52, 9, 0.85, false, true);
-      this.spawnCoinLine(chunkData, lanes[0], 8, 48, 7, 0.85, false, false);
-      this.spawnCoinLine(chunkData, lanes[2], 8, 48, 7, 0.85, false, false);
+      // Single guided landing ribbon down the center track (no 3-lane carpet spam)
+      this._lastCoinLane = 1;
+      this._emptyCoinChunkStreak = 0;
+      this.spawnCoinLine(chunkData, lanes[1], 10, 48, 6, 0.85, false, true);
     });
   }
 
@@ -1187,82 +1243,118 @@ export class TrackSegmentPool3D {
     this.verifyLandingClearance(chunkData);
 
     // 4. Sky Coins for Jetpack Flight (Strictly isolated at JETPACK_ALTITUDE)
-    const skyLane = Math.floor(Math.random() * 3);
-    this.spawnCoinLine(chunkData, lanes[skyLane], 8, 52, 7, CONFIG.JETPACK_ALTITUDE, true);
+    // Use unmirrored rawLanes so adjacent sky lane transitions never teleport across chunk mirroring
+    if (this._emptySkyChunkStreak >= 1 || Math.random() >= 0.16) {
+      this._emptySkyChunkStreak = 0;
+      const stepChoices = this._lastSkyLane === 0 ? [0, 1] : (this._lastSkyLane === 2 ? [1, 2] : [0, 1, 2]);
+      const altChoices = stepChoices.filter((l) => l !== this._lastSkyLane);
+      const skyLane = (altChoices.length > 0 && Math.random() < 0.72)
+        ? altChoices[Math.floor(Math.random() * altChoices.length)]
+        : stepChoices[Math.floor(Math.random() * stepChoices.length)];
+      this._lastSkyLane = skyLane;
+      this.spawnSkyCoinWave(chunkData, rawLanes[skyLane], 10, 50, 6, CONFIG.JETPACK_ALTITUDE, 0.45);
+    } else {
+      this._emptySkyChunkStreak++;
+    }
   }
 
   /**
    * MODULE 0: INTRODUCTORY SAFE FLOW (_introSection from SequentialScheduler, Z < 120m)
-   * Open runways, welcoming center coin ribbon, and introductory single ramp train
+   * Welcoming single-lane coin line, then single chosen path around the introductory ramp train
    */
   spawnModule_IntroSafe(chunkData, lanes) {
     if (chunkData.startZ < 60) {
-      // Chunk 0: Pure open run with center coin ribbon
-      this.spawnCoinLine(chunkData, lanes[1], 10, 50, 7, 0.85, false, true);
+      // Chunk 0: Pure open run with clean center guiding ribbon
+      this._lastCoinLane = 1;
+      this._emptyCoinChunkStreak = 0;
+      this.spawnCoinLine(chunkData, lanes[1], 14, 48, 5, 0.85, false, true);
     } else {
-      // Chunk 1: Single 2-Compartment Ramp Train on Lane 0 + Open Center & Right Tracks with Coins
+      // Chunk 1: Single 2-Compartment Ramp Train on Lane 0 + only ONE rewarded coin path
       const trainL = this.obstacleFactory.createTwoCompartmentTrain(true, false, 11.5);
       trainL.position.set(lanes[0], 0, 24);
       this.registerObstacle(chunkData, trainL);
-      this.spawnRampTrainCoins(chunkData, lanes[0], 24, 24.6, true, 5.00);
+      this._emptyCoinChunkStreak = 0;
 
-      this.spawnCoinLine(chunkData, lanes[1], 8, 48, 6, 0.85, false, true);
-      this.spawnCoinLine(chunkData, lanes[2], 12, 44, 4, 0.85, false, false);
+      if (Math.random() < 0.55) {
+        this._lastCoinLane = 0;
+        this.spawnRampTrainCoins(chunkData, lanes[0], 24, 24.6, true, 5.00);
+      } else {
+        this._lastCoinLane = 1;
+        this.spawnCoinLine(chunkData, lanes[1], 12, 46, 5, 0.85, false, true);
+      }
     }
   }
 
   /**
    * MODULE 1: SINGLE HAZARD (Easy - 1 Lane Occupied)
-   * Low Hurdle, Slide Gate, or Climbable Ramp Train with 2 open lanes
+   * Low Hurdle, Slide Gate, or Climbable Ramp Train with ONE intentional coin line
    */
   spawnModule_SingleHazard(chunkData, lanes, specificType = null) {
     const laneIdx = Math.floor(Math.random() * 3);
     const chosenLane = lanes[laneIdx];
     const hazardType = specificType || (Math.random() < 0.35 ? "hurdle" : (Math.random() < 0.70 ? "gate" : "ramp"));
+    const openLanes = [0, 1, 2].filter((i) => i !== laneIdx);
 
     if (hazardType === "hurdle") {
       const hurdle = this.obstacleFactory.createLowHurdle();
       hurdle.position.set(chosenLane, 0, 26);
       this.registerObstacle(chunkData, hurdle);
-      this.spawnCoinArc(chunkData, chosenLane, 26);
     } else if (hazardType === "gate") {
       const gate = this.obstacleFactory.createPlasmaGate();
       gate.position.set(chosenLane, 0, 26);
       this.registerObstacle(chunkData, gate);
-      this.spawnCoinLine(chunkData, chosenLane, 12, 40, 4, 0.85, false, false);
     } else {
       const train = this.obstacleFactory.createTwoCompartmentTrain(true, false, 11.5);
       train.position.set(chosenLane, 0, 24);
       this.registerObstacle(chunkData, train);
-      this.spawnRampTrainCoins(chunkData, chosenLane, 24, 24.6, true, 5.00);
+      if (Math.random() < 0.25) {
+        this.spawnRandomPowerup(chunkData, chosenLane, 24, 5.00, false);
+      }
     }
 
-    // Populate remaining open lanes with coin ribbons
-    for (let i = 0; i < 3; i++) {
-      if (i !== laneIdx) {
-        this.spawnCoinLine(chunkData, lanes[i], 8, 48, 6, 0.85, false, i === 1);
+    if (this._shouldGiveCoinBreather(0.16)) return;
+
+    // 72% reward the action lane itself; 28% guide through one open lane (never all 3)
+    if (Math.random() < 0.72) {
+      this._lastCoinLane = laneIdx;
+      if (hazardType === "hurdle") {
+        this.spawnCoinArc(chunkData, chosenLane, 26, 3.55, 16.0, 5);
+      } else if (hazardType === "gate") {
+        this.spawnCoinLine(chunkData, chosenLane, 18, 34, 4, 0.45, false, false);
+      } else {
+        this.spawnRampTrainCoins(chunkData, chosenLane, 24, 24.6, true, 5.00);
       }
+    } else {
+      const guideIdx = this._pickNextCoinLane(openLanes);
+      this.spawnCoinLine(chunkData, lanes[guideIdx], 12, 46, 5, 0.85, false, true);
     }
   }
 
   /**
    * MODULE 2: SLALOM CHICANE (Easy / Medium)
    * Staggered hazards on Left (z = zStart) and Right (z = zStart + 24m)
-   * Center runway remains open for weaving
+   * Rewards a single chosen line rather than blanketing all 3 lanes
    */
   spawnModule_SlalomChicane(chunkData, lanes, zStart = 16) {
     const hLeft = this.obstacleFactory.createLowHurdle();
     hLeft.position.set(lanes[0], 0, zStart);
     this.registerObstacle(chunkData, hLeft);
-    this.spawnCoinArc(chunkData, lanes[0], zStart);
 
     const zRight = zStart + 24;
     const hRight = this.obstacleFactory.createPlasmaGate();
     hRight.position.set(lanes[2], 0, zRight);
     this.registerObstacle(chunkData, hRight);
 
-    this.spawnCoinLine(chunkData, lanes[1], 6, 52, 8, 0.85, false, true);
-    this.spawnCoinLine(chunkData, lanes[0], zStart + 12, 52, 4, 0.85, false, false);
+    if (this._shouldGiveCoinBreather(0.14)) return;
+
+    const pick = this._pickNextCoinLane([0, 1, 2]);
+    if (pick === 0) {
+      this.spawnCoinArc(chunkData, lanes[0], zStart, 3.55, 16.0, 5);
+    } else if (pick === 2) {
+      this.spawnCoinLine(chunkData, lanes[2], zRight - 6, zRight + 6, 3, 0.45, false, false);
+    } else {
+      this.spawnCoinLine(chunkData, lanes[1], 10, 48, 6, 0.85, false, true);
+    }
   }
 
   /**
@@ -1270,41 +1362,56 @@ export class TrackSegmentPool3D {
    * Lane A: Low Hurdle (Jump action)
    * Lane B: Slide Gate (Slide action)
    * Lane C: Climbable Ramp Train (Climb / Platform action)
+   * Coins telegraph ONE risk-reward lane so the other two stay visually clean
    */
   spawnModule_ChoiceTriad(chunkData, lanes, zCenter = 25) {
     const perm = [0, 1, 2].sort(() => Math.random() - 0.5);
-    const jumpLane = lanes[perm[0]];
-    const slideLane = lanes[perm[1]];
-    const rampLane = lanes[perm[2]];
+    const jumpIdx = perm[0];
+    const slideIdx = perm[1];
+    const rampIdx = perm[2];
+    const jumpLane = lanes[jumpIdx];
+    const slideLane = lanes[slideIdx];
+    const rampLane = lanes[rampIdx];
 
     // 1. Jump Lane
     const hurdle = this.obstacleFactory.createLowHurdle();
     hurdle.position.set(jumpLane, 0, zCenter);
     this.registerObstacle(chunkData, hurdle);
-    this.spawnCoinArc(chunkData, jumpLane, zCenter);
 
     // 2. Slide Lane
     const gate = this.obstacleFactory.createPlasmaGate();
     gate.position.set(slideLane, 0, zCenter);
     this.registerObstacle(chunkData, gate);
-    this.spawnCoinLine(chunkData, slideLane, zCenter - 14, zCenter + 14, 3, 0.85, false, false);
 
     // 3. Ramp Train Lane
     const train = this.obstacleFactory.createTwoCompartmentTrain(true, false, 13.5);
     train.position.set(rampLane, 0, zCenter);
     this.registerObstacle(chunkData, train);
-    this.spawnRampTrainCoins(chunkData, rampLane, zCenter, 28.6, true, 5.00);
 
     if (Math.random() < 0.35) {
       this.spawnRandomPowerup(chunkData, rampLane, zCenter, 5.00, true);
+    }
+
+    if (this._shouldGiveCoinBreather(0.12)) return;
+
+    const rewardRoll = Math.random();
+    if (rewardRoll < 0.45) {
+      this._lastCoinLane = rampIdx;
+      this.spawnRampTrainCoins(chunkData, rampLane, zCenter, 28.6, true, 5.00);
+    } else if (rewardRoll < 0.78) {
+      this._lastCoinLane = jumpIdx;
+      this.spawnCoinArc(chunkData, jumpLane, zCenter, 3.55, 16.0, 5);
+    } else {
+      this._lastCoinLane = slideIdx;
+      this.spawnCoinLine(chunkData, slideLane, zCenter - 6, zCenter + 6, 3, 0.45, false, false);
     }
   }
 
   /**
    * MODULE 4: ROOF-TO-ROOF TRANSFER (Subway Surfers Platforming)
-   * Lane A: Maglev Train WITH Ramp (Starts at zStart, Length 20m)
-   * Lane B: Maglev Train WITHOUT Ramp (Starts at zStart + 16m, Length 28.6m)
-   * Lane C: Jumpable Low Hurdle with coin arc (Alternative route or climb Train A to Train B!)
+   * Lane A: Maglev Train WITH Ramp (Starts at zStart)
+   * Lane B: Maglev Train WITHOUT Ramp (Staggered overlap - roof hop reward)
+   * Lane C: Jumpable Low Hurdle (no coins so roof chain stands out)
    */
   spawnModule_RoofTransfer(chunkData, lanes, zStart = 16) {
     const laneA = lanes[0];
@@ -1315,29 +1422,37 @@ export class TrackSegmentPool3D {
     const trainA = this.obstacleFactory.createTwoCompartmentTrain(true, false, 11.5);
     trainA.position.set(laneA, 0, zStart);
     this.registerObstacle(chunkData, trainA);
-    this.spawnRampTrainCoins(chunkData, laneA, zStart, 24.6, true, 5.00);
 
     // Train B: 2-Compartment Flat Roof (No Ramp) - Staggered overlap
     const zTrainB = zStart + 16;
     const trainB = this.obstacleFactory.createTwoCompartmentTrain(false, false, 12.0);
     trainB.position.set(laneB, 0, zTrainB);
     this.registerObstacle(chunkData, trainB);
-    this.spawnRampTrainCoins(chunkData, laneB, zTrainB, 25.6, false, 5.00);
 
     // Powerup cache on the second train's roof as reward for roof-hopping
     this.spawnRandomPowerup(chunkData, laneB, zTrainB, 5.00, true);
 
-    // Third lane has a jumpable low hurdle with coin arc (no impassable tall blocker)
+    // Third lane has a jumpable low hurdle
     const hurdle = this.obstacleFactory.createLowHurdle();
     hurdle.position.set(blockedLane, 0, zStart);
     this.registerObstacle(chunkData, hurdle);
-    this.spawnCoinArc(chunkData, blockedLane, zStart);
+
+    if (this._shouldGiveCoinBreather(0.10)) return;
+
+    // Reward the roof-hop chain: lead onto Train A or culminate on Train B (never all 3 lanes)
+    if (Math.random() < 0.55) {
+      this._lastCoinLane = 1;
+      this.spawnRampTrainCoins(chunkData, laneB, zTrainB, 25.6, false, 5.00);
+    } else {
+      this._lastCoinLane = 0;
+      this.spawnRampTrainCoins(chunkData, laneA, zStart, 24.6, true, 5.00);
+    }
   }
 
   /**
    * MODULE 5: STATIC 3-CAR RAMP HYPERLOOP (Option A: Pure Subway Surfers Flow)
-   * 3-Compartment Stationary Train with rear climbable incline ramp and rooftop coin ribbon
-   * Flanked by safe alternate corridors (Low hurdle or open lane)
+   * 3-Compartment Stationary Train with rear climbable incline ramp
+   * Coins spotlight either the rooftop route OR a single adjacent safe lane
    */
   spawnModule_MovingTrainIntercept(chunkData, lanes, zCenter = 26) {
     const trainLaneIdx = Math.floor(Math.random() * 3);
@@ -1347,55 +1462,83 @@ export class TrackSegmentPool3D {
     const rampTrain = this.obstacleFactory.createThreeCompartmentTrain(true, false, 11.5);
     rampTrain.position.set(trainLane, 0, zCenter);
     this.registerObstacle(chunkData, rampTrain);
-    this.spawnRampTrainCoins(chunkData, trainLane, zCenter, 37.7, true, 5.00);
     this.spawnRandomPowerup(chunkData, trainLane, zCenter, 5.00, true);
 
-    // Safe adjacent lanes:
+    const hurdleLanes = [];
+    const openLanes = [];
     for (let i = 0; i < 3; i++) {
       if (i === trainLaneIdx) continue;
-      const safeLane = lanes[i];
       if (Math.random() < 0.5) {
         const hurdle = this.obstacleFactory.createLowHurdle();
-        hurdle.position.set(safeLane, 0, zCenter);
+        hurdle.position.set(lanes[i], 0, zCenter);
         this.registerObstacle(chunkData, hurdle);
-        this.spawnCoinArc(chunkData, safeLane, zCenter);
+        hurdleLanes.push(i);
       } else {
-        this.spawnCoinLine(chunkData, safeLane, 6, 52, 7, 0.85, false, true);
+        openLanes.push(i);
       }
+    }
+
+    if (this._shouldGiveCoinBreather(0.14)) return;
+
+    // 65% spotlight the high-reward train rooftop; 35% spotlight one safe lane
+    if (Math.random() < 0.65) {
+      this._lastCoinLane = trainLaneIdx;
+      this.spawnRampTrainCoins(chunkData, trainLane, zCenter, 37.7, true, 5.00);
+    } else if (hurdleLanes.length > 0 && Math.random() < 0.6) {
+      const idx = this._pickNextCoinLane(hurdleLanes);
+      this.spawnCoinArc(chunkData, lanes[idx], zCenter, 3.55, 16.0, 5);
+    } else if (openLanes.length > 0) {
+      const idx = this._pickNextCoinLane(openLanes);
+      this.spawnCoinLine(chunkData, lanes[idx], 10, 48, 5, 0.85, false, true);
+    } else {
+      const idx = this._pickNextCoinLane(hurdleLanes);
+      this.spawnCoinArc(chunkData, lanes[idx], zCenter, 3.55, 16.0, 5);
     }
   }
 
   /**
    * MODULE 6: TRIPLE-ROUTE ESCAPE RAMP (Medium / Hard)
-   * Outer Lane 0: Jumpable Low Hurdle with coin arc
-   * Center Lane 1: 3-Compartment Train WITH INCLINE RAMP (Climb for high rewards!)
+   * Outer Lane 0: Jumpable Low Hurdle
+   * Center Lane 1: 3-Compartment Train WITH INCLINE RAMP
    * Outer Lane 2: Slidable Plasma Laser Gate
-   * Zero impassable tall blockers - player has dynamic tactical choices across all 3 lanes!
+   * Coins highlight ONE tactical lane per encounter
    */
   spawnModule_TrapEscapeRamp(chunkData, lanes, zCenter = 25) {
-    // Outer Lane 0: Jumpable Low Hurdle with high coin arc
+    // Outer Lane 0: Jumpable Low Hurdle
     const h0 = this.obstacleFactory.createLowHurdle();
     h0.position.set(lanes[0], 0, zCenter);
     this.registerObstacle(chunkData, h0);
-    this.spawnCoinArc(chunkData, lanes[0], zCenter);
 
-    // Outer Lane 2: Slidable Plasma Laser Gate with low sliding coins
+    // Outer Lane 2: Slidable Plasma Laser Gate
     const g2 = this.obstacleFactory.createPlasmaGate();
     g2.position.set(lanes[2], 0, zCenter);
     this.registerObstacle(chunkData, g2);
-    this.spawnCoinLine(chunkData, lanes[2], zCenter - 4, zCenter + 4, 3, 0.45, false, false);
 
     // Center Lane: 3-Compartment Maglev Train with Incline Ramp (The High-Reward Route!)
     const rampTrain = this.obstacleFactory.createThreeCompartmentTrain(true, false, 11.5);
     rampTrain.position.set(lanes[1], 0, zCenter);
     this.registerObstacle(chunkData, rampTrain);
-    this.spawnRampTrainCoins(chunkData, lanes[1], zCenter, 37.7, true, 5.00);
     this.spawnRandomPowerup(chunkData, lanes[1], zCenter, 5.00, true);
+
+    if (this._shouldGiveCoinBreather(0.14)) return;
+
+    const r = Math.random();
+    if (r < 0.55) {
+      this._lastCoinLane = 1;
+      this.spawnRampTrainCoins(chunkData, lanes[1], zCenter, 37.7, true, 5.00);
+    } else if (r < 0.80) {
+      this._lastCoinLane = 0;
+      this.spawnCoinArc(chunkData, lanes[0], zCenter, 3.55, 16.0, 5);
+    } else {
+      this._lastCoinLane = 2;
+      this.spawnCoinLine(chunkData, lanes[2], zCenter - 5, zCenter + 5, 3, 0.45, false, false);
+    }
   }
 
   /**
    * MODULE 7: HURDLE RHYTHM CADENCE (Mystery Hurdle Mode from gamemodes.json)
-   * Rhythmic 3-beat obstacle sequence: Hurdle (Jump) -> Slide Gate (Slide) -> Hurdle (Jump)
+   * Rhythmic 3-beat obstacle sequence on center lane: Hurdle -> Slide Gate -> Hurdle
+   * Flanking lanes remain clean (no 28-coin carpet spam)
    */
   spawnModule_HurdleRhythmCadence(chunkData, lanes, zStart = 12) {
     const laneA = lanes[1]; // Center lane cadence
@@ -1404,61 +1547,76 @@ export class TrackSegmentPool3D {
     const h1 = this.obstacleFactory.createLowHurdle();
     h1.position.set(laneA, 0, zStart);
     this.registerObstacle(chunkData, h1);
-    this.spawnCoinArc(chunkData, laneA, zStart);
 
     // Beat 2: Slide Gate at zStart + 18m
     const zGate = zStart + 18;
     const g2 = this.obstacleFactory.createPlasmaGate();
     g2.position.set(laneA, 0, zGate);
     this.registerObstacle(chunkData, g2);
-    this.spawnCoinLine(chunkData, laneA, zGate - 8, zGate + 8, 2, 0.85, false, false);
 
     // Beat 3: Low Hurdle at zStart + 36m
     const zHurdle3 = zStart + 36;
     const h3 = this.obstacleFactory.createLowHurdle();
     h3.position.set(laneA, 0, zHurdle3);
     this.registerObstacle(chunkData, h3);
-    this.spawnCoinArc(chunkData, laneA, zHurdle3);
 
-    // Flanking Lanes: Clear runs with coin ribbons and powerup
-    this.spawnCoinLine(chunkData, lanes[0], 6, 52, 7, 0.85, false, false);
-    this.spawnCoinLine(chunkData, lanes[2], 6, 52, 7, 0.85, false, true);
+    if (this._shouldGiveCoinBreather(0.12)) return;
+
+    // Reward executing the center rhythm beats directly (flanks stay clean)
+    if (Math.random() < 0.78) {
+      this._lastCoinLane = 1;
+      this.spawnCoinArc(chunkData, laneA, zStart, 3.55, 14.0, 4);
+      this.spawnCoinLine(chunkData, laneA, zGate - 4, zGate + 4, 2, 0.45, false, false);
+      this.spawnCoinArc(chunkData, laneA, zHurdle3, 3.55, 14.0, 4);
+    } else {
+      const flankIdx = this._pickNextCoinLane([0, 2]);
+      this.spawnCoinLine(chunkData, lanes[flankIdx], 10, 48, 5, 0.85, false, true);
+    }
   }
 
   /**
    * MODULE 8: DUAL ROOF-TRANSFER TRAINS (Option A: Pure Subway Surfers Flow)
    * Dual stationary trains with climbable ramps on outer lanes
-   * Center lane provides open corridor or ramp train sanctuary for mid-air roof jumping
+   * Only ONE selected route receives the coin ribbon
    */
   spawnModule_DualMovingTrains(chunkData, lanes, zCenter = 26) {
     // Left Stationary Ramp Train (2-Compartment with Incline Ramp)
     const trainL = this.obstacleFactory.createTwoCompartmentTrain(true, false, 11.5);
     trainL.position.set(lanes[0], 0, zCenter);
     this.registerObstacle(chunkData, trainL);
-    this.spawnRampTrainCoins(chunkData, lanes[0], zCenter, 24.6, true, 5.00);
 
     // Right Stationary Ramp Train (2-Compartment with Incline Ramp, slightly staggered)
     const trainR = this.obstacleFactory.createTwoCompartmentTrain(true, false, 11.5);
     trainR.position.set(lanes[2], 0, zCenter + 8);
     this.registerObstacle(chunkData, trainR);
-    this.spawnRampTrainCoins(chunkData, lanes[2], zCenter + 8, 24.6, true, 5.00);
 
-    // Center Sanctuary: Ramp Train or Open Runway with Coin Ribbon
-    if (Math.random() < 0.5) {
+    // Center Sanctuary: Ramp Train or Open Runway
+    const hasCenterRamp = Math.random() < 0.5;
+    if (hasCenterRamp) {
       const centerRamp = this.obstacleFactory.createTwoCompartmentTrain(true, false, 11.5);
       centerRamp.position.set(lanes[1], 0, zCenter);
       this.registerObstacle(chunkData, centerRamp);
-      this.spawnRampTrainCoins(chunkData, lanes[1], zCenter, 24.6, true, 5.00);
       this.spawnRandomPowerup(chunkData, lanes[1], zCenter, 5.00, true);
+    }
+
+    if (this._shouldGiveCoinBreather(0.14)) return;
+
+    const pick = this._pickNextCoinLane([0, 1, 2]);
+    if (pick === 0) {
+      this.spawnRampTrainCoins(chunkData, lanes[0], zCenter, 24.6, true, 5.00);
+    } else if (pick === 2) {
+      this.spawnRampTrainCoins(chunkData, lanes[2], zCenter + 8, 24.6, true, 5.00);
+    } else if (hasCenterRamp) {
+      this.spawnRampTrainCoins(chunkData, lanes[1], zCenter, 24.6, true, 5.00);
     } else {
-      this.spawnCoinLine(chunkData, lanes[1], 6, 52, 8, 0.85, false, true);
+      this.spawnCoinLine(chunkData, lanes[1], 10, 48, 6, 0.85, false, true);
     }
   }
 
   /**
    * MODULE 9: STAGGERED RAMP TRAINS & POWER-UP CACHE (Option A: Pure Subway Surfers Flow)
    * Lane 0 has a stationary climbable ramp train
-   * Lane 1 has an open transition lane with coin line
+   * Lane 1 has an open transition corridor
    * Lane 2 has a static ramp train starting shortly after
    */
   spawnModule_MovingTrainFollowedByStatic(chunkData, lanes, zStart = 18) {
@@ -1466,61 +1624,75 @@ export class TrackSegmentPool3D {
     const train1 = this.obstacleFactory.createTwoCompartmentTrain(true, false, 11.5);
     train1.position.set(lanes[0], 0, zStart);
     this.registerObstacle(chunkData, train1);
-    this.spawnRampTrainCoins(chunkData, lanes[0], zStart, 24.6, true, 5.00);
-
-    // Lane 1: Open transition with coin line
-    this.spawnCoinLine(chunkData, lanes[1], 6, 52, 7, 0.85, false, false);
 
     // Lane 2: Static Climbable Ramp Train
     const zTrainS = zStart + 12;
     const trainS = this.obstacleFactory.createTwoCompartmentTrain(true, false, 11.5);
     trainS.position.set(lanes[2], 0, zTrainS);
     this.registerObstacle(chunkData, trainS);
-    this.spawnRampTrainCoins(chunkData, lanes[2], zTrainS, 24.6, true, 5.00);
     this.spawnRandomPowerup(chunkData, lanes[2], zTrainS, 5.00, true);
+
+    if (this._shouldGiveCoinBreather(0.14)) return;
+
+    const pick = this._pickNextCoinLane([0, 1, 2]);
+    if (pick === 0) {
+      this.spawnRampTrainCoins(chunkData, lanes[0], zStart, 24.6, true, 5.00);
+    } else if (pick === 2) {
+      this.spawnRampTrainCoins(chunkData, lanes[2], zTrainS, 24.6, true, 5.00);
+    } else {
+      this.spawnCoinLine(chunkData, lanes[1], 10, 48, 5, 0.85, false, true);
+    }
   }
 
   /**
    * MODULE 10: SPEED AGILITY CHICANE (High-Speed Rhythm: Jump & Slide Cadence)
-   * Staggered jump & slide obstacles across lanes with fluid ribbon corridors:
-   * Lane 0 at zStart (Low Hurdle) -> Lane 1 at zStart + 16m (Plasma Slide Gate) -> Lane 2 at zStart + 32m (Low Hurdle)
-   * Zero impassable tall blockers - pure reflex agility!
+   * Staggered jump & slide obstacles across lanes with ONE non-overlapping guided weave line
    */
   spawnModule_SpeedChicane(chunkData, lanes, zStart = 14) {
-    // Stagger 1: Lane 0 Low Hurdle with coin arc
+    // Stagger 1: Lane 0 Low Hurdle
     const h0 = this.obstacleFactory.createLowHurdle();
     h0.position.set(lanes[0], 0, zStart);
     this.registerObstacle(chunkData, h0);
-    this.spawnCoinArc(chunkData, lanes[0], zStart);
 
-    // Stagger 2: Lane 1 Plasma Slide Gate with low sliding coins
+    // Stagger 2: Lane 1 Plasma Slide Gate
     const z1 = zStart + 16;
     const g1 = this.obstacleFactory.createPlasmaGate();
     g1.position.set(lanes[1], 0, z1);
     this.registerObstacle(chunkData, g1);
-    this.spawnCoinLine(chunkData, lanes[1], z1 - 4, z1 + 4, 3, 0.45, false, false);
 
-    // Stagger 3: Lane 2 Low Hurdle with coin arc
+    // Stagger 3: Lane 2 Low Hurdle
     const z2 = zStart + 32;
     const h2 = this.obstacleFactory.createLowHurdle();
     h2.position.set(lanes[2], 0, z2);
     this.registerObstacle(chunkData, h2);
-    this.spawnCoinArc(chunkData, lanes[2], z2);
 
-    // Guiding coin ribbon weaving through the open corridor
-    this.spawnCoinLine(chunkData, lanes[1], zStart - 4, zStart + 10, 3, 0.85, false, false);
-    this.spawnCoinLine(chunkData, lanes[2], zStart + 12, zStart + 26, 3, 0.85, false, false);
-    this.spawnCoinLine(chunkData, lanes[0], zStart + 28, 52, 4, 0.85, false, true);
+    if (this._shouldGiveCoinBreather(0.14)) return;
+
+    // Single diagonal guiding ribbon through open Z slices (1 lane active at any Z slice)
+    if (Math.random() < 0.60) {
+      this._lastCoinLane = 0;
+      this.spawnCoinLine(chunkData, lanes[1], zStart - 3, zStart + 7, 3, 0.85, false, false);
+      this.spawnCoinLine(chunkData, lanes[2], zStart + 13, zStart + 23, 3, 0.85, false, false);
+      this.spawnCoinLine(chunkData, lanes[0], zStart + 29, zStart + 39, 3, 0.85, false, true);
+    } else {
+      // Action-reward variant: reward the first hurdle arc + final slide or hurdle (never simultaneous lanes)
+      this._lastCoinLane = 2;
+      this.spawnCoinArc(chunkData, lanes[0], zStart, 3.55, 12.0, 4);
+      this.spawnCoinLine(chunkData, lanes[1], z1 - 3, z1 + 3, 2, 0.45, false, false);
+      this.spawnCoinArc(chunkData, lanes[2], z2, 3.55, 12.0, 4);
+    }
   }
 
   /**
-   * MODULE 11: REWARD OASIS (10-15% Cadence)
-   * Dense triple-lane coin dash with guaranteed powerup cache
+   * MODULE 11: REWARD OASIS (Rare >= 320m minRepeatDistance)
+   * Special high-reward bonus moment kept distinct from normal single-lane chunks
    */
   spawnModule_RewardOasis(chunkData, lanes) {
-    this.spawnCoinLine(chunkData, lanes[1], 6, 50, 8, 0.85, false, true);
-    this.spawnCoinLine(chunkData, lanes[0], 8, 48, 7, 0.85, false, false);
-    this.spawnCoinLine(chunkData, lanes[2], 8, 48, 7, 0.85, false, false);
+    this._emptyCoinChunkStreak = 0;
+    this._lastCoinLane = 1;
+    this.spawnCoinLine(chunkData, lanes[1], 8, 50, 7, 0.85, false, true);
+    this.spawnCoinLine(chunkData, lanes[0], 12, 46, 5, 0.85, false, false);
+    this.spawnCoinLine(chunkData, lanes[2], 12, 46, 5, 0.85, false, false);
   }
 
   /**
@@ -1660,9 +1832,20 @@ export class TrackSegmentPool3D {
     }
   }
 
+  spawnSkyCoinWave(chunkData, laneX, startZ, endZ, count, baseY, waveAmp = 0.45) {
+    const step = count > 1 ? (endZ - startZ) / (count - 1) : 0;
+    const isJetpackActive = !!(window.gameEngine3D?.player?.hasJetpack);
+    for (let i = 0; i < count; i++) {
+      const t = count > 1 ? i / (count - 1) : 0.5;
+      const zPos = startZ + i * step;
+      const yPos = baseY + Math.sin(t * Math.PI) * waveAmp;
+      this._acquireCoin(chunkData, laneX, yPos, zPos, true, isJetpackActive);
+    }
+  }
+
   spawnCoinLine(chunkData, laneX, startZ, endZ, count, yHeight, isSkyCoin = false, allowPowerup = true) {
     const step = count > 1 ? (endZ - startZ) / (count - 1) : 0;
-    const powerupIndex = (allowPowerup && !isSkyCoin && Math.random() < 0.06) ? Math.floor(count / 2) : -1;
+    const powerupIndex = (allowPowerup && !isSkyCoin && Math.random() < 0.11) ? Math.floor(count / 2) : -1;
     const isJetpackActive = !!(window.gameEngine3D?.player?.hasJetpack);
 
     for (let i = 0; i < count; i++) {

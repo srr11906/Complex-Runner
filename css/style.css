@@ -85,7 +85,7 @@ html, body {
 }
 
 /* ==========================================================================
-   0. INITIAL LOADING SCREEN (Next-Gen Holotape Telemetry Overlay)
+   0. INITIAL LOADING SCREEN (Sleek Minimal Full-Screen Horizon Splash)
    ========================================================================== */
 .loading-overlay {
   position: absolute;
@@ -94,14 +94,14 @@ html, body {
   width: 100%;
   height: 100%;
   height: 100dvh;
-  background: radial-gradient(ellipse at 50% 42%, rgba(56, 30, 12, 0.96) 0%, #100A06 58%, #050403 100%);
+  background: linear-gradient(180deg, #060911 0%, #0D1424 52%, #1C120B 100%);
   display: flex;
   justify-content: center;
   align-items: center;
   z-index: 1000;
   opacity: 0;
   pointer-events: none;
-  transition: opacity 0.45s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: opacity 0.4s cubic-bezier(0.16, 1, 0.3, 1);
   overflow: hidden;
 }
 
@@ -110,15 +110,12 @@ html, body {
   pointer-events: auto;
 }
 
-.loading-scan-grid {
+.loading-ambient-glow {
   position: absolute;
   inset: 0;
-  background-image:
-    linear-gradient(rgba(245, 158, 11, 0.05) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(0, 229, 255, 0.04) 1px, transparent 1px);
-  background-size: 38px 38px;
-  mask-image: radial-gradient(circle at center, black 35%, transparent 80%);
-  -webkit-mask-image: radial-gradient(circle at center, black 35%, transparent 80%);
+  background:
+    radial-gradient(ellipse 68% 36% at 50% 44%, rgba(0, 229, 255, 0.14) 0%, transparent 70%),
+    radial-gradient(ellipse 80% 34% at 50% 62%, rgba(245, 158, 11, 0.18) 0%, transparent 72%);
   pointer-events: none;
 }
 
@@ -127,17 +124,16 @@ html, body {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 24px;
-  width: min(92vw, 450px);
-  padding: 32px 26px 28px;
-  background: linear-gradient(165deg, rgba(24, 16, 11, 0.88) 0%, rgba(10, 7, 5, 0.94) 100%);
-  border: 1px solid rgba(245, 158, 11, 0.42);
-  border-radius: 22px;
-  box-shadow: 0 28px 80px rgba(0, 0, 0, 0.9), 0 0 42px rgba(245, 158, 11, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+  gap: 28px;
+  width: min(84vw, 380px);
+  padding: 0;
+  background: transparent;
+  border: none;
+  box-shadow: none;
 }
 
 .loading-overlay:not(.active) .loading-logo-box,
-.loading-overlay:not(.active) .loading-orbital-ring,
+.loading-overlay:not(.active) .loading-bar-fill,
 body.is-playing .menu-logo-wrap,
 body.is-playing .btn-play-massive,
 body.is-playing .play-btn-glow,
@@ -147,54 +143,24 @@ body.is-playing .vault-val-icon {
   animation: none !important;
 }
 
-.loading-hud-tag {
-  font-family: var(--font-display);
-  font-size: 9.5px;
-  font-weight: 800;
-  letter-spacing: 2.4px;
-  color: var(--cyan-bright);
-  text-shadow: 0 0 10px var(--cyan-glow);
-  padding: 4px 12px;
-  border: 1px solid rgba(0, 229, 255, 0.32);
-  border-radius: 9999px;
-  background: rgba(0, 229, 255, 0.08);
-}
-
 .loading-logo-box {
   position: relative;
   display: flex;
   justify-content: center;
   align-items: center;
-  animation: logoFloat 2.8s ease-in-out infinite;
-}
-
-.loading-orbital-ring {
-  position: absolute;
-  width: 210px;
-  height: 210px;
-  border-radius: 50%;
-  border: 1.5px dashed rgba(245, 158, 11, 0.35);
-  border-top-color: var(--cyan-bright);
-  border-bottom-color: var(--amber-gold);
-  animation: hudOrbitSpin 9s linear infinite;
-  pointer-events: none;
-}
-
-@keyframes hudOrbitSpin {
-  from { transform: rotate(0deg); }
-  to { transform: rotate(360deg); }
+  animation: logoFloat 3.2s ease-in-out infinite;
 }
 
 .loading-logo-img {
   position: relative;
-  width: clamp(240px, 66vw, 350px);
+  width: clamp(230px, 68vw, 350px);
   height: auto;
   display: block;
-  filter: drop-shadow(0 8px 24px rgba(0, 0, 0, 0.75)) drop-shadow(0 0 18px rgba(245, 158, 11, 0.35));
+  filter: drop-shadow(0 14px 36px rgba(0, 0, 0, 0.72)) drop-shadow(0 0 26px rgba(245, 158, 11, 0.28));
 }
 
 .loading-progress-box {
-  width: 100%;
+  width: min(76vw, 280px);
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -202,21 +168,20 @@ body.is-playing .vault-val-icon {
 
 .loading-track {
   width: 100%;
-  height: 10px;
-  background: rgba(255, 255, 255, 0.07);
-  border: 1px solid rgba(245, 158, 11, 0.45);
+  height: 4px;
+  background: rgba(255, 255, 255, 0.12);
+  border: none;
   border-radius: 9999px;
   overflow: hidden;
   position: relative;
-  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.75);
 }
 
 .loading-bar-fill {
   height: 100%;
-  background: linear-gradient(90deg, #D97706 0%, #FBBF24 45%, #00E5FF 100%);
+  background: linear-gradient(90deg, #F59E0B 0%, #FDE047 45%, #00E5FF 100%);
   border-radius: 9999px;
-  transition: width 0.14s ease-out;
-  box-shadow: 0 0 16px var(--cyan-glow), 0 0 12px var(--amber-glow);
+  transition: width 0.16s ease-out;
+  box-shadow: 0 0 14px rgba(0, 229, 255, 0.55);
 }
 
 .loading-details {
@@ -224,13 +189,13 @@ body.is-playing .vault-val-icon {
   justify-content: space-between;
   align-items: center;
   gap: 8px;
-  font-size: 10.5px;
-  font-weight: 800;
-  letter-spacing: 0.9px;
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 1.6px;
 }
 
 .loading-status-text {
-  color: var(--text-muted);
+  color: rgba(226, 232, 240, 0.65);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -238,9 +203,8 @@ body.is-playing .vault-val-icon {
 
 .loading-pct-text {
   font-family: var(--font-display);
-  font-size: 13px;
-  color: var(--cyan-bright);
-  text-shadow: 0 0 10px var(--cyan-glow);
+  font-size: 11px;
+  color: #FDE047;
   font-variant-numeric: tabular-nums;
   flex-shrink: 0;
 }
@@ -376,6 +340,7 @@ body.is-playing .vault-val-icon {
 .hud-top-right {
   display: flex;
   align-items: center;
+  flex-shrink: 0;
   pointer-events: auto;
 }
 
@@ -424,6 +389,43 @@ body.is-playing .vault-val-icon {
   font-weight: 800;
   letter-spacing: 0.8px;
   color: var(--text-sub);
+}
+
+.hud-combo-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1px 5px;
+  border-radius: 5px;
+  font-family: var(--font-display);
+  font-size: 8.5px;
+  font-weight: 900;
+  letter-spacing: 0.4px;
+  line-height: 1.2;
+  color: #060911;
+  background: #22D3EE;
+  box-shadow: 0 0 8px rgba(34, 211, 238, 0.55);
+}
+
+.hud-combo-badge.combo-tier-2 {
+  background: #22D3EE;
+  box-shadow: 0 0 8px rgba(34, 211, 238, 0.55);
+}
+
+.hud-combo-badge.combo-tier-3 {
+  background: #34D399;
+  box-shadow: 0 0 8px rgba(52, 211, 153, 0.55);
+}
+
+.hud-combo-badge.combo-tier-4 {
+  background: #FBBF24;
+  box-shadow: 0 0 9px rgba(251, 191, 36, 0.65);
+}
+
+.hud-combo-badge.combo-tier-5 {
+  background: linear-gradient(90deg, #F59E0B, #FB7185);
+  color: #FFFFFF;
+  box-shadow: 0 0 11px rgba(251, 113, 133, 0.72);
 }
 
 .hud-val-score {
@@ -925,6 +927,10 @@ body.is-playing .vault-val-icon {
 .game-modal-screen.active {
   opacity: 1;
   visibility: visible;
+}
+
+#map-select-screen.active {
+  background: rgba(8, 10, 16, 0.92);
 }
 
 .squircle-card {
@@ -1790,34 +1796,46 @@ body.is-playing .vault-val-icon {
     height: 3px;
   }
   .hud-top-right .hud-stat-card {
-    height: 32px;
-    padding: 2px 7px;
-    gap: 1px;
+    height: auto;
+    min-height: 36px;
+    padding: 4px 8px;
+    gap: 3px;
     border-radius: 9px;
     flex-direction: column;
     align-items: flex-end;
     justify-content: center;
+    white-space: nowrap;
   }
   .hud-stat-divider {
     display: none !important;
   }
   .hud-stat-cell {
-    gap: 3px;
+    gap: 4px;
+    white-space: nowrap;
   }
   .hud-label {
     font-size: 6.5px;
     letter-spacing: 0.3px;
+    line-height: 1.1;
+  }
+  .hud-combo-badge {
+    font-size: 7px;
+    padding: 0 3.5px;
+    border-radius: 4px;
+    line-height: 1.25;
   }
   .hud-val-score {
     font-size: 11px;
     font-weight: 800;
-    line-height: 1;
+    line-height: 1.15;
     color: #E2E8F0;
+    white-space: nowrap;
   }
   .hud-val-units {
     font-size: 10px;
     font-weight: 800;
-    line-height: 1;
+    line-height: 1.15;
+    white-space: nowrap;
   }
   .unit-inline-icon {
     width: 10px;

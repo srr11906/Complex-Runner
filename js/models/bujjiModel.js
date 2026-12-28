@@ -4,8 +4,9 @@
  */
 
 import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js";
+import * as BufferGeometryUtils from "three/addons/utils/BufferGeometryUtils.js";
 import { CONFIG } from "../config.js?v=20261011_production_v60";
-import { assetLoader } from "./assetLoader3D.js?v=20261207_rich_v94";
+import { assetLoader } from "./assetLoader3D.js?v=20261228_batch3_v98";
 
 export class BujjiModel {
   constructor() {
@@ -175,6 +176,7 @@ export class BujjiModel {
     this.eyeMesh = null;
 
     let sharedEyeMat = null;
+    const rigidMeshes = [];
     model.traverse((child) => {
       if (!child.isMesh) return;
       const name = child.name || "";
@@ -188,8 +190,59 @@ export class BujjiModel {
         }
         if (sharedEyeMat) child.material = sharedEyeMat;
         if (!this.eyeMesh) this.eyeMesh = child;
+      } else if (child.parent && child.geometry && child.material && !Array.isArray(child.material)) {
+        rigidMeshes.push(child);
       }
     });
+
+    // Safe rigid batching of non-animated Bujji chassis parts (cuts ~16 -> ~7 draw calls)
+    if (rigidMeshes.length > 2) {
+      model.updateMatrixWorld(true);
+      const rootNode = rigidMeshes[0].parent;
+      const buckets = new Map();
+      let allSameParent = true;
+      for (let i = 0; i < rigidMeshes.length; i++) {
+        const m = rigidMeshes[i];
+        if (m.parent !== rootNode) { allSameParent = false; break; }
+        const attrs = Object.keys(m.geometry.attributes || {}).sort().join(",");
+        if (!attrs) { allSameParent = false; break; }
+        const k = `${m.material.uuid}|${m.castShadow ? 1 : 0}|${m.receiveShadow ? 1 : 0}|${m.geometry.index ? 1 : 0}|${attrs}`;
+        let b = buckets.get(k);
+        if (!b) { b = { material: m.material, castShadow: m.castShadow, receiveShadow: m.receiveShadow, meshes: [] }; buckets.set(k, b); }
+        b.meshes.push(m);
+      }
+      if (allSameParent && buckets.size < rigidMeshes.length) {
+        const created = [];
+        const temps = [];
+        let ok = true;
+        for (const b of buckets.values()) {
+          if (b.meshes.length === 1) continue;
+          const geos = b.meshes.map((src) => {
+            src.updateMatrix();
+            const g = src.geometry.clone();
+            g.applyMatrix4(src.matrix);
+            temps.push(g);
+            return g;
+          });
+          const merged = BufferGeometryUtils.mergeGeometries(geos, false);
+          if (!merged) { ok = false; break; }
+          const mesh = new THREE.Mesh(merged, b.material);
+          mesh.name = `Bujji_${b.material.name || "merged"}`;
+          mesh.castShadow = b.castShadow;
+          mesh.receiveShadow = b.receiveShadow;
+          created.push({ mesh, remove: b.meshes });
+        }
+        if (ok) {
+          for (const c of created) {
+            for (const r of c.remove) rootNode.remove(r);
+            rootNode.add(c.mesh);
+          }
+        } else {
+          for (const c of created) c.mesh.geometry.dispose();
+        }
+        for (const g of temps) g.dispose();
+      }
+    }
 
     this.root.add(model);
   }

@@ -3,10 +3,10 @@
  * Offline-first app shell, exact versioned JS/CSS/GLB caching, and fallback matching
  */
 
-const CACHE_VERSION = "20261207_rich_v94";
+const CACHE_VERSION = "20261228_score_v100";
 const SHELL_CACHE = `cr-shell-${CACHE_VERSION}`;
 const RUNTIME_CACHE = `cr-runtime-${CACHE_VERSION}`;
-const MODEL_ASSET_VERSION = "20261127_real3d_v87";
+const MODEL_ASSET_VERSION = "20261228_batch3_v98";
 
 const CORE_SHELL_URLS = [
   "./",
@@ -62,8 +62,17 @@ const EXTERNAL_PREWARM_URLS = [
 
 const HEAVY_MEDIA_URLS = [
   "./assets/audio/bgm.mp3",
+  "./assets/audio/theme_01_desert_overdrive.mp3",
+  "./assets/audio/theme_02_kalki_brass.mp3",
+  "./assets/audio/theme_03_complex_utopia.mp3",
+  "./assets/audio/theme_04_neon_drift.mp3",
+  "./assets/audio/theme_05_bounty_chase.mp3",
   "./assets/audio/train_horn.mp3",
   "./assets/audio/train_pass.mp3",
+  "./assets/textures/wasteland_sand_diff.jpg",
+  "./assets/textures/wasteland_sand_nor.jpg",
+  "./assets/textures/wasteland_metal_diff.jpg",
+  "./assets/textures/wasteland_metal_nor.jpg",
   `./assets/models/arch_cargo_stack.glb?v=${MODEL_ASSET_VERSION}`,
   `./assets/models/arch_overhead_gantry.glb?v=${MODEL_ASSET_VERSION}`,
   `./assets/models/arch_salvage_tower.glb?v=${MODEL_ASSET_VERSION}`,

@@ -25,9 +25,10 @@ export class CameraManager3D {
     this.shakeIntensity = intensity;
   }
 
-  update(dt, playerPosition, currentSpeed, isSliding = false, isLaneSwitching = false, turnDirection = 0) {
+  update(dt, playerPosition, currentSpeed, isSliding = false, isLaneSwitching = false, turnDirection = 0, isJetpackDescending = false) {
     // 1. Dynamic Spring Arm Distance & Elevation Scaling based on Player Altitude & Slide State
     const isJetpack = playerPosition.y >= 6.0;
+    const isJetpackCamera = isJetpack || isJetpackDescending;
     const isElevated = playerPosition.y >= 2.0;
 
     let targetOffsetY = this.baseOffset.y;
@@ -47,8 +48,10 @@ export class CameraManager3D {
       targetOffsetZ = -5.9;
     }
 
-    this.currentOffset.y = THREE.MathUtils.lerp(this.currentOffset.y, targetOffsetY, (isSliding ? 14.0 : 6.0) * dt);
-    this.currentOffset.z = THREE.MathUtils.lerp(this.currentOffset.z, targetOffsetZ, 6.0 * dt);
+    const offsetLerpRate = isSliding ? 14.0 : (isJetpackCamera ? 2.8 : 6.0);
+    const followYLerpRate = isSliding ? 16.0 : (isJetpackCamera ? 4.5 : 11.0);
+    this.currentOffset.y = THREE.MathUtils.lerp(this.currentOffset.y, targetOffsetY, offsetLerpRate * dt);
+    this.currentOffset.z = THREE.MathUtils.lerp(this.currentOffset.z, targetOffsetZ, (isJetpackCamera ? 2.8 : 6.0) * dt);
 
     // 2. Critically Damped Spring Follow Tracking
     const targetX = playerPosition.x;
@@ -56,7 +59,7 @@ export class CameraManager3D {
     const targetZ = playerPosition.z + this.currentOffset.z;
 
     this.camera.position.x = THREE.MathUtils.lerp(this.camera.position.x, targetX, 15.0 * dt);
-    this.camera.position.y = THREE.MathUtils.lerp(this.camera.position.y, targetY, (isSliding ? 16.0 : 11.0) * dt);
+    this.camera.position.y = THREE.MathUtils.lerp(this.camera.position.y, targetY, followYLerpRate * dt);
     this.camera.position.z = targetZ;
 
     // 3. Camera Shake Decay with Frequency Flutter
@@ -70,7 +73,7 @@ export class CameraManager3D {
     const horizonCompY = isElevated ? 0.8 : (playerPosition.y * 0.4);
     const slideLookDip = isSliding ? 0.32 : 0.0;
     const targetLookY = playerPosition.y + this.lookOffset.y - horizonCompY - slideLookDip;
-    this.currentLookY = THREE.MathUtils.lerp(this.currentLookY, targetLookY, (isSliding ? 16.0 : 11.0) * dt);
+    this.currentLookY = THREE.MathUtils.lerp(this.currentLookY, targetLookY, followYLerpRate * dt);
 
     this.lookTarget.set(
       this.camera.position.x * 0.85,

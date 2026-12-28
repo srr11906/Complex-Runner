@@ -6,7 +6,7 @@
 
 import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js";
 import { CONFIG } from "../config.js?v=20261011_production_v60";
-import { assetLoader } from "./assetLoader3D.js?v=20261207_rich_v94";
+import { assetLoader } from "./assetLoader3D.js?v=20261228_batch3_v98";
 
 export class BountyModelFactory {
   constructor() {

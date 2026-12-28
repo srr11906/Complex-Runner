@@ -17,9 +17,10 @@
  */
 
 import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js";
+import * as BufferGeometryUtils from "three/addons/utils/BufferGeometryUtils.js";
 import { CONFIG } from "../config.js?v=20261109_landing_recovery_v85";
-import { textureGen } from "../world/textureGenerator.js?v=20261207_rich_v94";
-import { assetLoader } from "./assetLoader3D.js?v=20261207_rich_v94";
+import { textureGen } from "../world/textureGenerator.js?v=20261228_batch3_v98";
+import { assetLoader } from "./assetLoader3D.js?v=20261228_batch3_v98";
 
 export class BhairavaModel {
   constructor() {
@@ -1239,13 +1240,99 @@ export class BhairavaModel {
       }
     });
 
+    // Safe per-bone rigid batching: slashes ~126 hero draw calls down dramatically
+    // while preserving every animated bone pivot, thruster flame, and outfit material.
+    const rigidBones = [
+      this.parts.hips,
+      this.parts.torso,
+      this.parts.head,
+      this.parts.cloak,
+      ...this.cloakSegments,
+      this.parts.leftArm,
+      this.parts.leftForearm,
+      this.parts.rightArm,
+      this.parts.rightForearm,
+      this.parts.leftLeg,
+      this.parts.leftCalf,
+      this.parts.rightLeg,
+      this.parts.rightCalf
+    ].filter(Boolean);
+
+    const thrusterSet = new Set(this.bootThrusters);
+    let mergedBefore = 0;
+    let mergedAfter = 0;
+    for (let b = 0; b < rigidBones.length; b++) {
+      const bone = rigidBones[b];
+      const buckets = new Map();
+      const directMeshes = [];
+      for (let i = 0; i < bone.children.length; i++) {
+        const ch = bone.children[i];
+        if (!ch.isMesh || thrusterSet.has(ch) || !ch.geometry || !ch.material || Array.isArray(ch.material)) continue;
+        const attrKeys = Object.keys(ch.geometry.attributes || {}).sort().join(",");
+        if (!attrKeys) continue;
+        directMeshes.push(ch);
+        const key = `${ch.material.uuid}|${ch.castShadow ? 1 : 0}|${ch.receiveShadow ? 1 : 0}|${ch.geometry.index ? 1 : 0}|${attrKeys}`;
+        let bucket = buckets.get(key);
+        if (!bucket) {
+          bucket = { material: ch.material, castShadow: ch.castShadow, receiveShadow: ch.receiveShadow, meshes: [] };
+          buckets.set(key, bucket);
+        }
+        bucket.meshes.push(ch);
+      }
+      mergedBefore += directMeshes.length;
+      if (directMeshes.length <= 1 || buckets.size >= directMeshes.length) {
+        mergedAfter += directMeshes.length;
+        continue;
+      }
+      const created = [];
+      const toDispose = [];
+      let failed = false;
+      for (const bucket of buckets.values()) {
+        if (bucket.meshes.length === 1) {
+          mergedAfter += 1;
+          continue;
+        }
+        const baked = [];
+        for (let m = 0; m < bucket.meshes.length; m++) {
+          const src = bucket.meshes[m];
+          src.updateMatrix();
+          const g = src.geometry.clone();
+          g.applyMatrix4(src.matrix);
+          baked.push(g);
+          toDispose.push(g);
+        }
+        const mergedGeo = BufferGeometryUtils.mergeGeometries(baked, false);
+        if (!mergedGeo) { failed = true; break; }
+        const mergedMesh = new THREE.Mesh(mergedGeo, bucket.material);
+        mergedMesh.name = `${bone.name}_${bucket.material.name || "merged"}`;
+        mergedMesh.castShadow = bucket.castShadow;
+        mergedMesh.receiveShadow = bucket.receiveShadow;
+        created.push({ mesh: mergedMesh, remove: bucket.meshes });
+        mergedAfter += 1;
+      }
+      if (!failed) {
+        for (let i = 0; i < created.length; i++) {
+          const entry = created[i];
+          for (let j = 0; j < entry.remove.length; j++) {
+            bone.remove(entry.remove[j]);
+          }
+          bone.add(entry.mesh);
+        }
+      } else {
+        for (let i = 0; i < created.length; i++) created[i].mesh.geometry.dispose();
+        mergedAfter += directMeshes.length;
+      }
+      for (let i = 0; i < toDispose.length; i++) toDispose[i].dispose();
+    }
+    this._heroDrawCalls = { before: mergedBefore, after: mergedAfter };
+
     this.setOutfit(this.outfitTheme || "wasteland");
   }
 
   /**
    * High-Energy Athletic Kinematics Animation Loop
    */
-  updateAnimation(state, time, speedRatio = 1.0, isJetpack = false, shootTimer = 0, slideProgress = 0, turnDirection = 0, isLaneSwitching = false) {
+  updateAnimation(state, time, speedRatio = 1.0, isJetpack = false, shootTimer = 0, slideProgress = 0, turnDirection = 0, isLaneSwitching = false, isJetpackDescending = false, dt = 0.016) {
     const {
       hips, torso, head,
       leftArm, leftForearm, rightArm, rightForearm,
@@ -1254,6 +1341,8 @@ export class BhairavaModel {
     } = this.parts;
 
     if (!hips || !torso) return;
+    const safeDt = Math.max(0.001, Math.min(0.05, dt || 0.016));
+    const jetBlend = 1.0 - Math.exp(-5.0 * safeDt);
 
     // Aerodynamic Wind Streaks (Active during high-speed slide)
     if (this.slideWindStreaks) {
@@ -1268,21 +1357,21 @@ export class BhairavaModel {
     // 1. Aerodynamic Flowing Runner Scarf / Jacket Tails
     if (cloak) {
       const sign = this._glbUpgraded ? 1 : -1;
-      const baseWindAngle = sign * (isJetpack ? 1.15 : (state === "sliding" ? 1.05 : (0.35 + Math.min(0.45, speedRatio * 0.28))));
-      cloak.rotation.x = THREE.MathUtils.lerp(cloak.rotation.x, baseWindAngle, 0.24);
+      const baseWindAngle = sign * (isJetpack ? 1.08 : (isJetpackDescending ? 0.78 : (state === "sliding" ? 1.05 : (0.35 + Math.min(0.45, speedRatio * 0.28)))));
+      cloak.rotation.x = THREE.MathUtils.lerp(cloak.rotation.x, baseWindAngle, (isJetpack || isJetpackDescending) ? jetBlend : 0.24);
       if (state === "sliding") {
         cloak.rotation.y = THREE.MathUtils.lerp(cloak.rotation.y, 0, 0.24);
         cloak.rotation.z = THREE.MathUtils.lerp(cloak.rotation.z, 0, 0.24);
       }
       for (let idx = 0; idx < this.cloakSegments.length; idx++) {
         const seg = this.cloakSegments[idx];
-        const flutterFreq = isJetpack ? 34 : (state === "sliding" ? 38 : 24);
+        const flutterFreq = isJetpack ? 22 : (isJetpackDescending ? 18 : (state === "sliding" ? 38 : 24));
         seg.rotation.y = Math.sin(time * flutterFreq + idx * 1.3) * (state === "sliding" ? 0.22 : 0.14);
         seg.rotation.z = Math.cos(time * (flutterFreq * 0.8) + idx * 1.1) * 0.08;
       }
     }
 
-    // 2. Jetpack Thrusters & Superhero Flight Mode
+    // 2. Jetpack Thrusters & Smooth Superhero Flight Mode
     if (isJetpack) {
       if (!this._bootThrustersVisible) {
         for (let i = 0; i < this.bootThrusters.length; i++) {
@@ -1291,8 +1380,8 @@ export class BhairavaModel {
         this._bootThrustersVisible = true;
       }
 
-      const flickerY = 1.0 + Math.random() * 0.35 + Math.sin(time * 28) * 0.15;
-      const flickerXZ = 0.95 + Math.random() * 0.2;
+      const flickerY = 1.0 + Math.random() * 0.22 + Math.sin(time * 16) * 0.10;
+      const flickerXZ = 0.96 + Math.random() * 0.12;
       for (let i = 0; i < this.thrusterFlames.length; i++) {
         this.thrusterFlames[i].scale.set(flickerXZ, flickerY, flickerXZ);
       }
@@ -1300,26 +1389,141 @@ export class BhairavaModel {
         this.innerFlames[i].scale.set(flickerXZ * 0.9, flickerY * 0.95, flickerXZ * 0.9);
       }
 
-      // Aerodynamic superhero posture
-      hips.position.y = THREE.MathUtils.lerp(hips.position.y, this.baseHipsY, 0.20);
-      hips.rotation.set(-0.62, 0, 0);
-      torso.rotation.set(0.14, 0, 0);
-      head.rotation.set(0.48, 0, 0);
+      // Smoothly blend into aerodynamic superhero posture instead of snapping in 1 frame
+      hips.position.y = THREE.MathUtils.lerp(hips.position.y, this.baseHipsY, jetBlend);
+      hips.rotation.x = THREE.MathUtils.lerp(hips.rotation.x, -0.62, jetBlend);
+      hips.rotation.y = THREE.MathUtils.lerp(hips.rotation.y, 0, jetBlend);
+      hips.rotation.z = THREE.MathUtils.lerp(hips.rotation.z, 0, jetBlend);
+      torso.rotation.x = THREE.MathUtils.lerp(torso.rotation.x, 0.14, jetBlend);
+      torso.rotation.y = THREE.MathUtils.lerp(torso.rotation.y, 0, jetBlend);
+      torso.rotation.z = THREE.MathUtils.lerp(torso.rotation.z, 0, jetBlend);
+      head.rotation.x = THREE.MathUtils.lerp(head.rotation.x, 0.48, jetBlend);
+      head.rotation.y = THREE.MathUtils.lerp(head.rotation.y, 0, jetBlend);
+      head.rotation.z = THREE.MathUtils.lerp(head.rotation.z, 0, jetBlend);
 
-      if (leftLeg) leftLeg.rotation.set(0.50, 0, 0);
-      if (leftCalf) leftCalf.rotation.set(0.15, 0, 0);
-      if (rightLeg) rightLeg.rotation.set(0.55, 0, 0);
-      if (rightCalf) rightCalf.rotation.set(0.15, 0, 0);
+      if (leftLeg) {
+        leftLeg.rotation.x = THREE.MathUtils.lerp(leftLeg.rotation.x, 0.50, jetBlend);
+        leftLeg.rotation.y = THREE.MathUtils.lerp(leftLeg.rotation.y, 0, jetBlend);
+        leftLeg.rotation.z = THREE.MathUtils.lerp(leftLeg.rotation.z, 0, jetBlend);
+      }
+      if (leftCalf) {
+        leftCalf.rotation.x = THREE.MathUtils.lerp(leftCalf.rotation.x, 0.15, jetBlend);
+        leftCalf.rotation.y = THREE.MathUtils.lerp(leftCalf.rotation.y, 0, jetBlend);
+        leftCalf.rotation.z = THREE.MathUtils.lerp(leftCalf.rotation.z, 0, jetBlend);
+      }
+      if (rightLeg) {
+        rightLeg.rotation.x = THREE.MathUtils.lerp(rightLeg.rotation.x, 0.55, jetBlend);
+        rightLeg.rotation.y = THREE.MathUtils.lerp(rightLeg.rotation.y, 0, jetBlend);
+        rightLeg.rotation.z = THREE.MathUtils.lerp(rightLeg.rotation.z, 0, jetBlend);
+      }
+      if (rightCalf) {
+        rightCalf.rotation.x = THREE.MathUtils.lerp(rightCalf.rotation.x, 0.15, jetBlend);
+        rightCalf.rotation.y = THREE.MathUtils.lerp(rightCalf.rotation.y, 0, jetBlend);
+        rightCalf.rotation.z = THREE.MathUtils.lerp(rightCalf.rotation.z, 0, jetBlend);
+      }
 
-      if (leftArm) leftArm.rotation.set(-1.42, 0, 0.15);
-      if (leftForearm) leftForearm.rotation.set(-0.25, 0, 0);
+      if (leftArm) {
+        leftArm.rotation.x = THREE.MathUtils.lerp(leftArm.rotation.x, -1.42, jetBlend);
+        leftArm.rotation.y = THREE.MathUtils.lerp(leftArm.rotation.y, 0, jetBlend);
+        leftArm.rotation.z = THREE.MathUtils.lerp(leftArm.rotation.z, 0.15, jetBlend);
+      }
+      if (leftForearm) {
+        leftForearm.rotation.x = THREE.MathUtils.lerp(leftForearm.rotation.x, -0.25, jetBlend);
+        leftForearm.rotation.y = THREE.MathUtils.lerp(leftForearm.rotation.y, 0, jetBlend);
+        leftForearm.rotation.z = THREE.MathUtils.lerp(leftForearm.rotation.z, 0, jetBlend);
+      }
 
       if (shootTimer > 0) {
         if (rightArm) rightArm.rotation.set(-Math.PI / 2, -0.10, 0.08);
         if (rightForearm) rightForearm.rotation.set(0, 0, 0);
       } else {
-        if (rightArm) rightArm.rotation.set(-1.42, 0, -0.15);
-        if (rightForearm) rightForearm.rotation.set(-0.25, 0, 0);
+        if (rightArm) {
+          rightArm.rotation.x = THREE.MathUtils.lerp(rightArm.rotation.x, -1.42, jetBlend);
+          rightArm.rotation.y = THREE.MathUtils.lerp(rightArm.rotation.y, 0, jetBlend);
+          rightArm.rotation.z = THREE.MathUtils.lerp(rightArm.rotation.z, -0.15, jetBlend);
+        }
+        if (rightForearm) {
+          rightForearm.rotation.x = THREE.MathUtils.lerp(rightForearm.rotation.x, -0.25, jetBlend);
+          rightForearm.rotation.y = THREE.MathUtils.lerp(rightForearm.rotation.y, 0, jetBlend);
+          rightForearm.rotation.z = THREE.MathUtils.lerp(rightForearm.rotation.z, 0, jetBlend);
+        }
+      }
+      return;
+    }
+
+    // 2b. Controlled Jetpack Glide / Landing Descent Pose
+    if (isJetpackDescending) {
+      if (!this._bootThrustersVisible) {
+        for (let i = 0; i < this.bootThrusters.length; i++) {
+          this.bootThrusters[i].visible = true;
+        }
+        this._bootThrustersVisible = true;
+      }
+      const glideFlameY = 0.45 + Math.random() * 0.14 + Math.sin(time * 12) * 0.06;
+      const glideFlameXZ = 0.72 + Math.random() * 0.08;
+      for (let i = 0; i < this.thrusterFlames.length; i++) {
+        this.thrusterFlames[i].scale.set(glideFlameXZ, glideFlameY, glideFlameXZ);
+      }
+      for (let i = 0; i < this.innerFlames.length; i++) {
+        this.innerFlames[i].scale.set(glideFlameXZ * 0.85, glideFlameY * 0.9, glideFlameXZ * 0.85);
+      }
+
+      hips.position.y = THREE.MathUtils.lerp(hips.position.y, this.baseHipsY, jetBlend);
+      hips.rotation.x = THREE.MathUtils.lerp(hips.rotation.x, -0.22, jetBlend);
+      hips.rotation.y = THREE.MathUtils.lerp(hips.rotation.y, 0, jetBlend);
+      hips.rotation.z = THREE.MathUtils.lerp(hips.rotation.z, 0, jetBlend);
+      torso.rotation.x = THREE.MathUtils.lerp(torso.rotation.x, 0.08, jetBlend);
+      torso.rotation.y = THREE.MathUtils.lerp(torso.rotation.y, 0, jetBlend);
+      torso.rotation.z = THREE.MathUtils.lerp(torso.rotation.z, 0, jetBlend);
+      head.rotation.x = THREE.MathUtils.lerp(head.rotation.x, 0.16, jetBlend);
+      head.rotation.y = THREE.MathUtils.lerp(head.rotation.y, 0, jetBlend);
+      head.rotation.z = THREE.MathUtils.lerp(head.rotation.z, 0, jetBlend);
+
+      if (leftLeg) {
+        leftLeg.rotation.x = THREE.MathUtils.lerp(leftLeg.rotation.x, 0.36, jetBlend);
+        leftLeg.rotation.y = THREE.MathUtils.lerp(leftLeg.rotation.y, 0, jetBlend);
+        leftLeg.rotation.z = THREE.MathUtils.lerp(leftLeg.rotation.z, 0, jetBlend);
+      }
+      if (leftCalf) {
+        leftCalf.rotation.x = THREE.MathUtils.lerp(leftCalf.rotation.x, 0.42, jetBlend);
+        leftCalf.rotation.y = THREE.MathUtils.lerp(leftCalf.rotation.y, 0, jetBlend);
+        leftCalf.rotation.z = THREE.MathUtils.lerp(leftCalf.rotation.z, 0, jetBlend);
+      }
+      if (rightLeg) {
+        rightLeg.rotation.x = THREE.MathUtils.lerp(rightLeg.rotation.x, 0.24, jetBlend);
+        rightLeg.rotation.y = THREE.MathUtils.lerp(rightLeg.rotation.y, 0, jetBlend);
+        rightLeg.rotation.z = THREE.MathUtils.lerp(rightLeg.rotation.z, 0, jetBlend);
+      }
+      if (rightCalf) {
+        rightCalf.rotation.x = THREE.MathUtils.lerp(rightCalf.rotation.x, 0.34, jetBlend);
+        rightCalf.rotation.y = THREE.MathUtils.lerp(rightCalf.rotation.y, 0, jetBlend);
+        rightCalf.rotation.z = THREE.MathUtils.lerp(rightCalf.rotation.z, 0, jetBlend);
+      }
+
+      if (leftArm) {
+        leftArm.rotation.x = THREE.MathUtils.lerp(leftArm.rotation.x, -0.68, jetBlend);
+        leftArm.rotation.y = THREE.MathUtils.lerp(leftArm.rotation.y, -0.10, jetBlend);
+        leftArm.rotation.z = THREE.MathUtils.lerp(leftArm.rotation.z, 0.34, jetBlend);
+      }
+      if (leftForearm) {
+        leftForearm.rotation.x = THREE.MathUtils.lerp(leftForearm.rotation.x, -0.42, jetBlend);
+        leftForearm.rotation.y = THREE.MathUtils.lerp(leftForearm.rotation.y, 0, jetBlend);
+        leftForearm.rotation.z = THREE.MathUtils.lerp(leftForearm.rotation.z, 0, jetBlend);
+      }
+      if (shootTimer > 0) {
+        if (rightArm) rightArm.rotation.set(-Math.PI / 2, -0.10, 0.08);
+        if (rightForearm) rightForearm.rotation.set(0, 0, 0);
+      } else {
+        if (rightArm) {
+          rightArm.rotation.x = THREE.MathUtils.lerp(rightArm.rotation.x, -0.68, jetBlend);
+          rightArm.rotation.y = THREE.MathUtils.lerp(rightArm.rotation.y, 0.10, jetBlend);
+          rightArm.rotation.z = THREE.MathUtils.lerp(rightArm.rotation.z, -0.34, jetBlend);
+        }
+        if (rightForearm) {
+          rightForearm.rotation.x = THREE.MathUtils.lerp(rightForearm.rotation.x, -0.42, jetBlend);
+          rightForearm.rotation.y = THREE.MathUtils.lerp(rightForearm.rotation.y, 0, jetBlend);
+          rightForearm.rotation.z = THREE.MathUtils.lerp(rightForearm.rotation.z, 0, jetBlend);
+        }
       }
       return;
     }

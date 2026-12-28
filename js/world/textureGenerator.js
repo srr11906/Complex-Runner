@@ -423,7 +423,24 @@ class TextureGenerator {
     const texture = new THREE.CanvasTexture(canvas);
     texture.wrapS = THREE.RepeatWrapping;
     texture.wrapT = THREE.RepeatWrapping;
+    texture.colorSpace = THREE.SRGBColorSpace;
     this.cache.set("shantyBuilding", texture);
+    // Seamlessly upgrade canvas fallback to Poly Haven CC0 rusty corrugated iron PBR texture
+    if (typeof THREE.TextureLoader === "function" && typeof Image !== "undefined") {
+      new THREE.TextureLoader().load(
+        "./assets/textures/wasteland_metal_diff.jpg?v=20261228_batch3_v98",
+        (loaded) => {
+          if (loaded && loaded.image) {
+            texture.image = loaded.image;
+            texture.repeat.set(2, 2);
+            texture.colorSpace = THREE.SRGBColorSpace;
+            texture.needsUpdate = true;
+          }
+        },
+        undefined,
+        () => {}
+      );
+    }
     return texture;
   }
 
@@ -834,8 +851,24 @@ class TextureGenerator {
     const texture = new THREE.CanvasTexture(canvas);
     texture.wrapS = THREE.RepeatWrapping;
     texture.wrapT = THREE.RepeatWrapping;
-    texture.repeat.set(6, 6);
+    texture.repeat.set(1, 1);
+    texture.colorSpace = THREE.SRGBColorSpace;
     this.cache.set("sandTerrain", texture);
+    // Seamlessly upgrade canvas fallback to Poly Haven CC0 desert sand PBR texture once fetched
+    if (typeof THREE.TextureLoader === "function" && typeof Image !== "undefined") {
+      new THREE.TextureLoader().load(
+        "./assets/textures/wasteland_sand_diff.jpg?v=20261228_blender_aaa_v96",
+        (loaded) => {
+          if (loaded && loaded.image) {
+            texture.image = loaded.image;
+            texture.colorSpace = THREE.SRGBColorSpace;
+            texture.needsUpdate = true;
+          }
+        },
+        undefined,
+        () => {}
+      );
+    }
     return texture;
   }
 
@@ -905,8 +938,22 @@ class TextureGenerator {
     const texture = new THREE.CanvasTexture(normCanvas);
     texture.wrapS = THREE.RepeatWrapping;
     texture.wrapT = THREE.RepeatWrapping;
-    texture.repeat.set(6, 6);
+    texture.repeat.set(1, 1);
     this.cache.set("sandTerrain_norm", texture);
+    // Seamlessly upgrade canvas fallback to Poly Haven CC0 desert sand normal map once fetched
+    if (typeof THREE.TextureLoader === "function" && typeof Image !== "undefined") {
+      new THREE.TextureLoader().load(
+        "./assets/textures/wasteland_sand_nor.jpg?v=20261228_blender_aaa_v96",
+        (loaded) => {
+          if (loaded && loaded.image) {
+            texture.image = loaded.image;
+            texture.needsUpdate = true;
+          }
+        },
+        undefined,
+        () => {}
+      );
+    }
     return texture;
   }
 
@@ -1082,6 +1129,21 @@ class TextureGenerator {
     texture.wrapS = THREE.RepeatWrapping;
     texture.wrapT = THREE.RepeatWrapping;
     this.cache.set("shanty_norm", texture);
+    // Seamlessly upgrade canvas fallback to Poly Haven CC0 rusty corrugated iron normal map
+    if (typeof THREE.TextureLoader === "function" && typeof Image !== "undefined") {
+      new THREE.TextureLoader().load(
+        "./assets/textures/wasteland_metal_nor.jpg?v=20261228_batch3_v98",
+        (loaded) => {
+          if (loaded && loaded.image) {
+            texture.image = loaded.image;
+            texture.repeat.set(2, 2);
+            texture.needsUpdate = true;
+          }
+        },
+        undefined,
+        () => {}
+      );
+    }
     return texture;
   }
 

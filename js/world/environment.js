@@ -6,8 +6,8 @@
 
 import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js";
 import { CONFIG } from "../config.js?v=20261012_audio_atomic_v70";
-import { textureGen } from "./textureGenerator.js?v=20261207_rich_v94";
-import { assetLoader } from "../models/assetLoader3D.js?v=20261207_rich_v94";
+import { textureGen } from "./textureGenerator.js?v=20261228_batch3_v98";
+import { assetLoader } from "../models/assetLoader3D.js?v=20261228_batch3_v98";
 
 export class Environment3D {
   constructor(scene) {
@@ -147,13 +147,17 @@ export class Environment3D {
 
   buildInfiniteDesertGroundFloor() {
     const floorGeo = new THREE.PlaneGeometry(1200, 1200, 1, 1);
+    const fUv = floorGeo.attributes.uv;
+    for (let i = 0; i < fUv.count; i++) {
+      fUv.setXY(i, fUv.getX(i) * 48, fUv.getY(i) * 48); // Exact 25m x 25m square tiles
+    }
     const floorMat = new THREE.MeshPhongMaterial({
       color: 0xFFFFFF,
       map: textureGen.getSandTerrainTexture(),
       normalMap: textureGen.getSandTerrainNormalMap(),
-      normalScale: new THREE.Vector2(0.85, 0.85),
-      shininess: 4,
-      specular: 0x22140A
+      normalScale: new THREE.Vector2(0.60, 0.60),
+      shininess: 3,
+      specular: 0x1A1008
     });
 
     this.groundFloor = new THREE.Mesh(floorGeo, floorMat);
@@ -399,6 +403,7 @@ export class Environment3D {
       }
       if (this.groundFloor && this.groundFloor.material) {
         this.groundFloor.material.map = textureGen.getComplexWaterTexture();
+        this.groundFloor.material.normalMap = null;
         this.groundFloor.material.needsUpdate = true;
       }
       this.updateSkyDomeTheme(true);
@@ -424,6 +429,7 @@ export class Environment3D {
       }
       if (this.groundFloor && this.groundFloor.material) {
         this.groundFloor.material.map = textureGen.getSandTerrainTexture();
+        this.groundFloor.material.normalMap = textureGen.getSandTerrainNormalMap();
         this.groundFloor.material.needsUpdate = true;
       }
       this.updateSkyDomeTheme(false);
