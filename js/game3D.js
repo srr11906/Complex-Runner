@@ -5,14 +5,14 @@
 
 import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js";
 import { CONFIG } from "./config.js?v=20261109_landing_recovery_v85";
-import { AudioManager3D } from "./audio.js?v=20261224_coin_jet_audio_v95";
+import { AudioManager3D } from "./audio.js?v=20261229_fixes_v105";
 import { InputManager3D } from "./input.js?v=20261109_landing_recovery_v85";
-import { Player3D } from "./player3D.js?v=20261228_batch3_v98";
-import { Environment3D } from "./world/environment.js?v=20261228_batch3_v98";
-import { TrackSegmentPool3D } from "./world/segmentPool.js?v=20261228_polish_v99";
-import { CameraManager3D } from "./cameraManager.js?v=20261224_coin_jet_audio_v95";
+import { Player3D } from "./player3D.js?v=20261229_fixes_v105";
+import { Environment3D } from "./world/environment.js?v=20261229_ux_sand_v101";
+import { TrackSegmentPool3D } from "./world/segmentPool.js?v=20261229_coin_powerup_v109";
+import { CameraManager3D } from "./cameraManager.js?v=20261229_fixes_v105";
 import { CollisionManager3D } from "./collision3D.js?v=20261207_magnet_fix_v90";
-import { MonsterRobotModel } from "./models/monsterRobotModel.js?v=20261228_score_v100";
+import { MonsterRobotModel } from "./models/monsterRobotModel.js?v=20261229_fixes_v105";
 import { BountyManager } from "./bountyManager.js?v=20261109_landing_recovery_v85";
 import { assetLoader } from "./models/assetLoader3D.js?v=20261228_batch3_v98";
 

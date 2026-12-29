@@ -19,7 +19,7 @@
 import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js";
 import * as BufferGeometryUtils from "three/addons/utils/BufferGeometryUtils.js";
 import { CONFIG } from "../config.js?v=20261109_landing_recovery_v85";
-import { textureGen } from "../world/textureGenerator.js?v=20261228_batch3_v98";
+import { textureGen } from "../world/textureGenerator.js?v=20261229_ux_sand_v101";
 import { assetLoader } from "./assetLoader3D.js?v=20261228_batch3_v98";
 
 export class BhairavaModel {
@@ -1332,7 +1332,7 @@ export class BhairavaModel {
   /**
    * High-Energy Athletic Kinematics Animation Loop
    */
-  updateAnimation(state, time, speedRatio = 1.0, isJetpack = false, shootTimer = 0, slideProgress = 0, turnDirection = 0, isLaneSwitching = false, isJetpackDescending = false, dt = 0.016) {
+  updateAnimation(state, time, speedRatio = 1.0, isJetpack = false, shootTimer = 0, slideProgress = 0, turnDirection = 0, isLaneSwitching = false, isJetpackDescending = false, dt = 0.016, verticalVel = 0, heightAboveGround = 0) {
     const {
       hips, torso, head,
       leftArm, leftForearm, rightArm, rightForearm,
@@ -1380,24 +1380,30 @@ export class BhairavaModel {
         this._bootThrustersVisible = true;
       }
 
-      const flickerY = 1.0 + Math.random() * 0.22 + Math.sin(time * 16) * 0.10;
-      const flickerXZ = 0.96 + Math.random() * 0.12;
+      // Dynamic boot-thruster plume & heroic climb/cruise/bank pose driven by vertical velocity
+      const climbRatio = THREE.MathUtils.clamp(verticalVel / 10.0, 0, 1);
+      const bankRoll = (isLaneSwitching && turnDirection !== 0) ? (-turnDirection * 0.22) : 0;
+      const baseFlameY = 0.88 + climbRatio * 0.56;
+      const flickerY = baseFlameY + Math.random() * 0.18 + Math.sin(time * 20) * 0.08;
+      const flickerXZ = (0.94 + climbRatio * 0.18) + Math.random() * 0.10;
       for (let i = 0; i < this.thrusterFlames.length; i++) {
         this.thrusterFlames[i].scale.set(flickerXZ, flickerY, flickerXZ);
       }
       for (let i = 0; i < this.innerFlames.length; i++) {
-        this.innerFlames[i].scale.set(flickerXZ * 0.9, flickerY * 0.95, flickerXZ * 0.9);
+        this.innerFlames[i].scale.set(flickerXZ * 0.9, flickerY * 0.96, flickerXZ * 0.9);
       }
 
-      // Smoothly blend into aerodynamic superhero posture instead of snapping in 1 frame
-      hips.position.y = THREE.MathUtils.lerp(hips.position.y, this.baseHipsY, jetBlend);
-      hips.rotation.x = THREE.MathUtils.lerp(hips.rotation.x, -0.62, jetBlend);
+      // Climb upright -> cruise aerodynamic lean -> bank cleanly into lane switches
+      const targetHipsRotX = THREE.MathUtils.lerp(-0.62, -0.34, climbRatio);
+      const targetTorsoRotX = THREE.MathUtils.lerp(0.14, 0.22, climbRatio);
+      hips.position.y = THREE.MathUtils.lerp(hips.position.y, this.baseHipsY + climbRatio * 0.08, jetBlend);
+      hips.rotation.x = THREE.MathUtils.lerp(hips.rotation.x, targetHipsRotX, jetBlend);
       hips.rotation.y = THREE.MathUtils.lerp(hips.rotation.y, 0, jetBlend);
-      hips.rotation.z = THREE.MathUtils.lerp(hips.rotation.z, 0, jetBlend);
-      torso.rotation.x = THREE.MathUtils.lerp(torso.rotation.x, 0.14, jetBlend);
+      hips.rotation.z = THREE.MathUtils.lerp(hips.rotation.z, bankRoll, jetBlend);
+      torso.rotation.x = THREE.MathUtils.lerp(torso.rotation.x, targetTorsoRotX, jetBlend);
       torso.rotation.y = THREE.MathUtils.lerp(torso.rotation.y, 0, jetBlend);
-      torso.rotation.z = THREE.MathUtils.lerp(torso.rotation.z, 0, jetBlend);
-      head.rotation.x = THREE.MathUtils.lerp(head.rotation.x, 0.48, jetBlend);
+      torso.rotation.z = THREE.MathUtils.lerp(torso.rotation.z, bankRoll * 0.5, jetBlend);
+      head.rotation.x = THREE.MathUtils.lerp(head.rotation.x, 0.42 - climbRatio * 0.18, jetBlend);
       head.rotation.y = THREE.MathUtils.lerp(head.rotation.y, 0, jetBlend);
       head.rotation.z = THREE.MathUtils.lerp(head.rotation.z, 0, jetBlend);
 
@@ -1459,8 +1465,10 @@ export class BhairavaModel {
         }
         this._bootThrustersVisible = true;
       }
-      const glideFlameY = 0.45 + Math.random() * 0.14 + Math.sin(time * 12) * 0.06;
-      const glideFlameXZ = 0.72 + Math.random() * 0.08;
+      // Retro-thruster landing flare: plumes grow bright & wide as shoes brake within final 3.2m
+      const flareRatio = 1.0 - THREE.MathUtils.clamp(heightAboveGround / 3.2, 0, 1);
+      const glideFlameY = (0.52 + flareRatio * 0.68) + Math.random() * 0.14 + Math.sin(time * 16) * 0.06;
+      const glideFlameXZ = (0.76 + flareRatio * 0.34) + Math.random() * 0.08;
       for (let i = 0; i < this.thrusterFlames.length; i++) {
         this.thrusterFlames[i].scale.set(glideFlameXZ, glideFlameY, glideFlameXZ);
       }
@@ -1468,10 +1476,12 @@ export class BhairavaModel {
         this.innerFlames[i].scale.set(glideFlameXZ * 0.85, glideFlameY * 0.9, glideFlameXZ * 0.85);
       }
 
+      const descentLean = THREE.MathUtils.lerp(-0.26, -0.06, flareRatio);
+      const bankRoll = (isLaneSwitching && turnDirection !== 0) ? (-turnDirection * 0.14) : 0;
       hips.position.y = THREE.MathUtils.lerp(hips.position.y, this.baseHipsY, jetBlend);
-      hips.rotation.x = THREE.MathUtils.lerp(hips.rotation.x, -0.22, jetBlend);
+      hips.rotation.x = THREE.MathUtils.lerp(hips.rotation.x, descentLean, jetBlend);
       hips.rotation.y = THREE.MathUtils.lerp(hips.rotation.y, 0, jetBlend);
-      hips.rotation.z = THREE.MathUtils.lerp(hips.rotation.z, 0, jetBlend);
+      hips.rotation.z = THREE.MathUtils.lerp(hips.rotation.z, bankRoll, jetBlend);
       torso.rotation.x = THREE.MathUtils.lerp(torso.rotation.x, 0.08, jetBlend);
       torso.rotation.y = THREE.MathUtils.lerp(torso.rotation.y, 0, jetBlend);
       torso.rotation.z = THREE.MathUtils.lerp(torso.rotation.z, 0, jetBlend);

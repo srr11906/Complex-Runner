@@ -5,7 +5,7 @@
 
 import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js";
 import { CONFIG } from "../config.js?v=20261109_landing_recovery_v85";
-import { textureGen } from "../world/textureGenerator.js?v=20261228_batch3_v98";
+import { textureGen } from "../world/textureGenerator.js?v=20261229_ux_sand_v101";
 import { assetLoader } from "./assetLoader3D.js?v=20261228_batch3_v98";
 
 export class ObstacleFactory3D {

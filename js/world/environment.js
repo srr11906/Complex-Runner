@@ -6,7 +6,7 @@
 
 import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js";
 import { CONFIG } from "../config.js?v=20261012_audio_atomic_v70";
-import { textureGen } from "./textureGenerator.js?v=20261228_batch3_v98";
+import { textureGen } from "./textureGenerator.js?v=20261229_ux_sand_v101";
 import { assetLoader } from "../models/assetLoader3D.js?v=20261228_batch3_v98";
 
 export class Environment3D {
@@ -148,15 +148,16 @@ export class Environment3D {
   buildInfiniteDesertGroundFloor() {
     const floorGeo = new THREE.PlaneGeometry(1200, 1200, 1, 1);
     const fUv = floorGeo.attributes.uv;
+    // Exact 30m x 30m integer square tiles matching track sandPlane density (zero horizon box seams)
     for (let i = 0; i < fUv.count; i++) {
-      fUv.setXY(i, fUv.getX(i) * 48, fUv.getY(i) * 48); // Exact 25m x 25m square tiles
+      fUv.setXY(i, fUv.getX(i) * 40, fUv.getY(i) * 40);
     }
     const floorMat = new THREE.MeshPhongMaterial({
       color: 0xFFFFFF,
       map: textureGen.getSandTerrainTexture(),
       normalMap: textureGen.getSandTerrainNormalMap(),
-      normalScale: new THREE.Vector2(0.60, 0.60),
-      shininess: 3,
+      normalScale: new THREE.Vector2(0.45, 0.45),
+      shininess: 4,
       specular: 0x1A1008
     });
 

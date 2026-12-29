@@ -5,7 +5,7 @@
 
 import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js";
 import { CONFIG } from "./config.js?v=20261108_sky_ascent_v81";
-import { BhairavaModel } from "./models/bhairavaModel.js?v=20261228_batch3_v98";
+import { BhairavaModel } from "./models/bhairavaModel.js?v=20261229_fixes_v105";
 import { BujjiModel } from "./models/bujjiModel.js?v=20261228_batch3_v98";
 
 export class Player3D {
@@ -596,16 +596,26 @@ export class Player3D {
     const targetGroundY = this.hasJetpack ? CONFIG.JETPACK_ALTITUDE : this.groundElevation;
 
     if (this.hasJetpack) {
-      // Smooth, weightier exponential ascent to jetpack altitude (~0.9-1.1s hero lift-off)
-      const ascentAlpha = 1.0 - Math.exp(-2.8 * dt);
-      this.position.y = THREE.MathUtils.lerp(this.position.y, targetGroundY, ascentAlpha);
+      // Smooth velocity-controlled S-curve shoe-thruster lift-off + buoyant hover bob at cruise altitude
+      const altErr = targetGroundY - this.position.y;
+      const desiredVy = THREE.MathUtils.clamp(altErr * 3.1, -4.0, 11.5);
+      const accelLerp = 1.0 - Math.exp(-5.2 * dt);
+      this.velocityY = THREE.MathUtils.lerp(this.velocityY, desiredVy, accelLerp);
+      this.position.y += this.velocityY * dt;
+      // Gentle buoyant cruise hover once near target altitude
+      if (Math.abs(altErr) < 0.8) {
+        this.position.y += Math.sin(time * 3.2) * 0.14 * dt * 2.0;
+      }
       this.isGrounded = false;
-      this.velocityY = 0;
     } else {
       if (!this.isGrounded) {
         if (this.isJetpackDescending) {
-          // Gentle controlled jetpack descent (~1.1s floaty landing vs harsh 0.56s slam)
-          this.velocityY = Math.max(-11.0, this.velocityY - 14.0 * dt);
+          // Retro-thruster landing flare: steady descent -> smooth brake cushion in final 3.2m
+          const heightAbove = Math.max(0, this.position.y - targetGroundY);
+          const flareFactor = Math.min(1.0, heightAbove / 3.2);
+          const targetDescentVy = -(2.8 + flareFactor * 6.8); // -9.6 m/s high up -> -2.8 m/s soft touchdown
+          const brakeLerp = 1.0 - Math.exp(-6.0 * dt);
+          this.velocityY = THREE.MathUtils.lerp(this.velocityY, targetDescentVy, brakeLerp);
           this.position.y += this.velocityY * dt;
         } else {
           // Subway Surfers Apex Hangtime: Soften gravity near jump peak (|vy| < 2.5 m/s)
@@ -858,7 +868,9 @@ export class Player3D {
       this.turnDirection,
       this.isLaneSwitching,
       this.isJetpackDescending,
-      dt
+      dt,
+      this.velocityY,
+      Math.max(0, this.position.y - this.groundElevation)
     );
     this.bujji.update(time, this.turnDirection);
 

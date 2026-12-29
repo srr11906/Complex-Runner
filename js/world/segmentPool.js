@@ -7,9 +7,10 @@
 import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js";
 import { CONFIG } from "../config.js?v=20261109_landing_recovery_v85";
 import { ObstacleFactory3D } from "../models/obstacleModels.js?v=20261228_polish_v99";
-import { CollectibleFactory3D } from "../models/collectibleModels.js?v=20261228_polish_v99";
+import { CollectibleFactory3D } from "../models/collectibleModels.js?v=20261229_coin_powerup_v109";
 import { BountyModelFactory } from "../models/bountyModels.js?v=20261207_rich_v94";
-import { textureGen } from "./textureGenerator.js?v=20261228_batch3_v98";
+import { textureGen } from "./textureGenerator.js?v=20261229_ux_sand_v101";
+import { JetpackCoinSpawner } from "./jetpackCoinSpawner.js?v=20261229_fixes_v105";
 import { assetLoader } from "../models/assetLoader3D.js?v=20261228_batch3_v98";
 
 export class TrackSegmentPool3D {
@@ -46,8 +47,13 @@ export class TrackSegmentPool3D {
     // Smart Coin Director state (guided single-lane ribbons, weaving sky waves, brief breathers)
     this._lastCoinLane = 1;
     this._emptyCoinChunkStreak = 0;
-    this._lastSkyLane = 1;
-    this._emptySkyChunkStreak = 0;
+    this.jetpackCoinSpawner = new JetpackCoinSpawner({
+      JETPACK_ALTITUDE: CONFIG.JETPACK_ALTITUDE,
+      CHUNK_LENGTH: CONFIG.CHUNK_LENGTH
+    });
+
+    // Match coin tone immediately on boot (wasteland warm gold+teal vs complex royal gold+cyan)
+    this.collectibleFactory.setTheme(this.currentTheme);
 
     this.initWeightedSchedulerTable();
 
@@ -227,8 +233,8 @@ export class TrackSegmentPool3D {
     const terrainSandGeo = new THREE.PlaneGeometry(280, length);
     const sUv = terrainSandGeo.attributes.uv;
     for (let i = 0; i < sUv.count; i++) {
-      // Exact 25m x 25m square sand tiles on 280m x 60m strip (eliminates horizontal stretching!)
-      sUv.setXY(i, sUv.getX(i) * (280 / 25), sUv.getY(i) * (length / 25));
+      // Exact integer tiling (10 x 2 = 28m x 30m near-square tiles) eliminates chunk-boundary box seams
+      sUv.setXY(i, sUv.getX(i) * 10, sUv.getY(i) * 2);
     }
     this.geometries = {
       terrainSand: terrainSandGeo,
@@ -316,8 +322,7 @@ export class TrackSegmentPool3D {
     this.isLandingScheduled = false;
     this._lastCoinLane = 1;
     this._emptyCoinChunkStreak = 0;
-    this._lastSkyLane = 1;
-    this._emptySkyChunkStreak = 0;
+    if (this.jetpackCoinSpawner) this.jetpackCoinSpawner.reset();
 
     for (let i = 0; i < 2; i++) {
       this.spawnChunk(true);
@@ -1242,19 +1247,15 @@ export class TrackSegmentPool3D {
     this.verifySolvability(chunkData);
     this.verifyLandingClearance(chunkData);
 
-    // 4. Sky Coins for Jetpack Flight (Strictly isolated at JETPACK_ALTITUDE)
-    // Use unmirrored rawLanes so adjacent sky lane transitions never teleport across chunk mirroring
-    if (this._emptySkyChunkStreak >= 1 || Math.random() >= 0.16) {
-      this._emptySkyChunkStreak = 0;
-      const stepChoices = this._lastSkyLane === 0 ? [0, 1] : (this._lastSkyLane === 2 ? [1, 2] : [0, 1, 2]);
-      const altChoices = stepChoices.filter((l) => l !== this._lastSkyLane);
-      const skyLane = (altChoices.length > 0 && Math.random() < 0.72)
-        ? altChoices[Math.floor(Math.random() * altChoices.length)]
-        : stepChoices[Math.floor(Math.random() * stepChoices.length)];
-      this._lastSkyLane = skyLane;
-      this.spawnSkyCoinWave(chunkData, rawLanes[skyLane], 10, 50, 6, CONFIG.JETPACK_ALTITUDE, 0.45);
-    } else {
-      this._emptySkyChunkStreak++;
+    // 4. Dedicated Jetpack Sky Coin Algorithm (Strictly isolated at JETPACK_ALTITUDE, unmirrored rawLanes)
+    if (this.jetpackCoinSpawner) {
+      const isJetpackActive = !!(window.gameEngine3D?.player?.hasJetpack);
+      this.jetpackCoinSpawner.populateChunk(
+        chunkData,
+        rawLanes,
+        isJetpackActive,
+        (c, x, y, z, isSky, visible) => this._acquireCoin(c, x, y, z, isSky, visible)
+      );
     }
   }
 
@@ -1885,19 +1886,21 @@ export class TrackSegmentPool3D {
     }
 
     const chosen = types[Math.floor(Math.random() * types.length)];
+    const actualY = customY !== undefined ? customY : 1.2;
+    // Place ground beacon ring & beam cleanly on train roof (y=4.22m) or road (y=0.06m)
+    const floorOffsetY = actualY >= 3.5 ? -(actualY - 4.22) : -(actualY - 0.06);
     let powerup;
 
-    if (chosen === "magnet") powerup = this.collectibleFactory.createMagnet();
+    if (chosen === "magnet") powerup = this.collectibleFactory.createMagnet(floorOffsetY);
     else if (chosen === "jetpack") {
-      powerup = this.collectibleFactory.createJetpack();
+      powerup = this.collectibleFactory.createJetpack(floorOffsetY);
       this.lastJetpackWorldZ = worldZ;
     }
-    else if (chosen === "shield") powerup = this.collectibleFactory.createShield();
-    else powerup = this.collectibleFactory.createMultiplier();
+    else if (chosen === "shield") powerup = this.collectibleFactory.createShield(floorOffsetY);
+    else powerup = this.collectibleFactory.createMultiplier(floorOffsetY);
 
     this.lastPowerupWorldZ = worldZ;
 
-    const actualY = customY !== undefined ? customY : 1.2;
     powerup.position.set(laneX, actualY, z);
     powerup.userData.isSky = false;
     const isJetpackActive = !!(window.gameEngine3D?.player?.hasJetpack);
@@ -2067,7 +2070,16 @@ export class TrackSegmentPool3D {
           if (!item.userData.collected) {
             if (syncVis) item.visible = !isJetpack;
             if (inFrustum && !isJetpack) {
-              item.rotation.y = time * 2.2;
+              if (item.userData.spinRoot) {
+                item.userData.spinRoot.rotation.y = time * 1.9;
+                item.userData.spinRoot.position.y = Math.sin(time * 2.6 + i) * 0.11;
+                if (item.userData.floorRing) {
+                  const s = 1.0 + 0.14 * Math.sin(time * 3.8 + i);
+                  item.userData.floorRing.scale.set(s, s, 1);
+                }
+              } else {
+                item.rotation.y = time * 2.2;
+              }
             }
           }
         }
@@ -2176,6 +2188,9 @@ export class TrackSegmentPool3D {
     this.currentTheme = theme;
     if (this.obstacleFactory && typeof this.obstacleFactory.setTheme === "function") {
       this.obstacleFactory.setTheme(theme);
+    }
+    if (this.collectibleFactory && typeof this.collectibleFactory.setTheme === "function") {
+      this.collectibleFactory.setTheme(theme);
     }
     const isComplex = theme === "complex" || theme === "complex_beta";
     if (isComplex) {

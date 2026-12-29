@@ -3,10 +3,11 @@
  * Offline-first app shell, exact versioned JS/CSS/GLB caching, and fallback matching
  */
 
-const CACHE_VERSION = "20261228_score_v100";
+const CACHE_VERSION = "20261229_coin_powerup_v109";
 const SHELL_CACHE = `cr-shell-${CACHE_VERSION}`;
 const RUNTIME_CACHE = `cr-runtime-${CACHE_VERSION}`;
 const MODEL_ASSET_VERSION = "20261228_batch3_v98";
+const AUDIO_ASSET_VERSION = "20261229_fixes_v105";
 
 const CORE_SHELL_URLS = [
   "./",
@@ -61,14 +62,14 @@ const EXTERNAL_PREWARM_URLS = [
 ];
 
 const HEAVY_MEDIA_URLS = [
-  "./assets/audio/bgm.mp3",
-  "./assets/audio/theme_01_desert_overdrive.mp3",
-  "./assets/audio/theme_02_kalki_brass.mp3",
-  "./assets/audio/theme_03_complex_utopia.mp3",
-  "./assets/audio/theme_04_neon_drift.mp3",
-  "./assets/audio/theme_05_bounty_chase.mp3",
-  "./assets/audio/train_horn.mp3",
-  "./assets/audio/train_pass.mp3",
+  `./assets/audio/bgm.mp3?v=${AUDIO_ASSET_VERSION}`,
+  `./assets/audio/theme_01_desert_overdrive.mp3?v=${AUDIO_ASSET_VERSION}`,
+  `./assets/audio/theme_02_kalki_brass.mp3?v=${AUDIO_ASSET_VERSION}`,
+  `./assets/audio/theme_03_complex_utopia.mp3?v=${AUDIO_ASSET_VERSION}`,
+  `./assets/audio/theme_04_neon_drift.mp3?v=${AUDIO_ASSET_VERSION}`,
+  `./assets/audio/theme_05_bounty_chase.mp3?v=${AUDIO_ASSET_VERSION}`,
+  `./assets/audio/train_horn.mp3?v=${AUDIO_ASSET_VERSION}`,
+  `./assets/audio/train_pass.mp3?v=${AUDIO_ASSET_VERSION}`,
   "./assets/textures/wasteland_sand_diff.jpg",
   "./assets/textures/wasteland_sand_nor.jpg",
   "./assets/textures/wasteland_metal_diff.jpg",

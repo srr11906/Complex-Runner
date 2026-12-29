@@ -805,47 +805,32 @@ class TextureGenerator {
     canvas.height = 1024;
     const ctx = canvas.getContext("2d");
 
-    // Realistic Darker Sunbaked Wastelands Sand Base (#5C3617 / #482910)
-    ctx.fillStyle = "#5C3617";
+    // Warm Golden-Ochre Sand Base matching wasteland_sand_diff.jpg (prevents light/dark box flash before PBR loads)
+    ctx.fillStyle = "#C27F3E";
     ctx.fillRect(0, 0, 1024, 1024);
 
-    // Fine Mineral Grain & Iron-Oxide Particle Noise
+    // Subtle Seamless Mineral Grain (low-amplitude so tiling stays smooth)
     const imgData = ctx.getImageData(0, 0, 1024, 1024);
     const data = imgData.data;
     for (let i = 0; i < data.length; i += 4) {
-      const noise = (Math.random() - 0.5) * 22;
-      data[i] = Math.max(0, Math.min(255, data[i] + noise * 1.10));
-      data[i + 1] = Math.max(0, Math.min(255, data[i + 1] + noise * 0.80));
-      data[i + 2] = Math.max(0, Math.min(255, data[i + 2] + noise * 0.45));
+      const noise = (Math.random() - 0.5) * 12;
+      data[i] = Math.max(0, Math.min(255, data[i] + noise * 1.05));
+      data[i + 1] = Math.max(0, Math.min(255, data[i + 1] + noise * 0.85));
+      data[i + 2] = Math.max(0, Math.min(255, data[i + 2] + noise * 0.55));
     }
     ctx.putImageData(imgData, 0, 0);
 
-    // Windblown Sand Dunes & Natural Shadow Ripples
-    ctx.lineWidth = 14;
+    // Seamless Periodic Windblown Ripples (exact 2π wrap horizontally & vertically)
+    ctx.lineWidth = 10;
     for (let y = 0; y < 1024; y += 32) {
-      ctx.strokeStyle = (y % 64 === 0) ? "rgba(118, 70, 30, 0.45)" : "rgba(60, 32, 14, 0.45)";
+      ctx.strokeStyle = (y % 64 === 0) ? "rgba(218, 160, 92, 0.18)" : "rgba(150, 96, 44, 0.16)";
       ctx.beginPath();
-      ctx.moveTo(0, y);
-      for (let x = 0; x <= 1024; x += 128) {
-        const waveY = y + Math.sin((x / 1024) * Math.PI * 4 + y) * 12;
-        ctx.lineTo(x, waveY);
+      for (let x = 0; x <= 1024; x += 64) {
+        const waveY = y + Math.sin((x / 1024) * Math.PI * 4 + (y / 1024) * Math.PI * 2) * 8;
+        if (x === 0) ctx.moveTo(x, waveY);
+        else ctx.lineTo(x, waveY);
       }
       ctx.stroke();
-    }
-
-    // Weathered Ancient Earth, Scorched Bedrock & Pebble Scatter
-    for (let i = 0; i < 40; i++) {
-      const rx = Math.random() * 1024;
-      const ry = Math.random() * 1024;
-      const rrad = 25 + Math.random() * 65;
-      const rGrad = ctx.createRadialGradient(rx, ry, 0, rx, ry, rrad);
-      rGrad.addColorStop(0, "rgba(42, 22, 9, 0.60)");
-      rGrad.addColorStop(0.7, "rgba(95, 52, 22, 0.25)");
-      rGrad.addColorStop(1, "rgba(110, 60, 25, 0)");
-      ctx.fillStyle = rGrad;
-      ctx.beginPath();
-      ctx.arc(rx, ry, rrad, 0, Math.PI * 2);
-      ctx.fill();
     }
 
     const texture = new THREE.CanvasTexture(canvas);

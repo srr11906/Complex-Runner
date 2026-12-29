@@ -26,32 +26,28 @@ export class CameraManager3D {
   }
 
   update(dt, playerPosition, currentSpeed, isSliding = false, isLaneSwitching = false, turnDirection = 0, isJetpackDescending = false) {
-    // 1. Dynamic Spring Arm Distance & Elevation Scaling based on Player Altitude & Slide State
-    const isJetpack = playerPosition.y >= 6.0;
-    const isJetpackCamera = isJetpack || isJetpackDescending;
+    // 1. Continuous Altitude-Blended Spring Arm (Eliminates abrupt snap at y=6.0 during takeoff/landing)
+    const isJetpackCamera = playerPosition.y >= 4.6 || isJetpackDescending;
     const isElevated = playerPosition.y >= 2.0;
+    const flightT = THREE.MathUtils.clamp((playerPosition.y - 1.6) / 6.6, 0, 1);
+    const smoothFlight = flightT * flightT * (3 - 2 * flightT);
 
     let targetOffsetY = this.baseOffset.y;
     let targetOffsetZ = this.baseOffset.z;
 
-    if (isJetpack) {
-      // Cinematic Wide Pull-Back for Jetpack Flight
-      targetOffsetY = 4.2;
-      targetOffsetZ = -8.4;
-    } else if (isElevated) {
-      // Train Rooftop Altitude Compensation (Smooth vista over train cars)
-      targetOffsetY = 3.4 + (playerPosition.y - 2.0) * 0.35;
-      targetOffsetZ = -6.4 - (playerPosition.y - 2.0) * 0.30;
+    if (smoothFlight > 0.01) {
+      targetOffsetY = THREE.MathUtils.lerp(this.baseOffset.y, 4.35, smoothFlight);
+      targetOffsetZ = THREE.MathUtils.lerp(this.baseOffset.z, -8.5, smoothFlight);
     } else if (isSliding) {
       // Subway Surfers Signature Slide Camera Dip (Visceral ducking under hurdles)
       targetOffsetY = 2.38;
       targetOffsetZ = -5.9;
     }
 
-    const offsetLerpRate = isSliding ? 14.0 : (isJetpackCamera ? 2.8 : 6.0);
-    const followYLerpRate = isSliding ? 16.0 : (isJetpackCamera ? 4.5 : 11.0);
+    const offsetLerpRate = isSliding ? 14.0 : (isJetpackCamera ? 3.8 : 6.0);
+    const followYLerpRate = isSliding ? 16.0 : (isJetpackCamera ? 5.8 : 11.0);
     this.currentOffset.y = THREE.MathUtils.lerp(this.currentOffset.y, targetOffsetY, offsetLerpRate * dt);
-    this.currentOffset.z = THREE.MathUtils.lerp(this.currentOffset.z, targetOffsetZ, (isJetpackCamera ? 2.8 : 6.0) * dt);
+    this.currentOffset.z = THREE.MathUtils.lerp(this.currentOffset.z, targetOffsetZ, (isJetpackCamera ? 3.8 : 6.0) * dt);
 
     // 2. Critically Damped Spring Follow Tracking
     const targetX = playerPosition.x;

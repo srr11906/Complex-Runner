@@ -52,6 +52,9 @@ export class MonsterRobotModel {
     this.bountyBeacon = null;
     this._hasActiveDroppedCoins = false;
     this.vacuumPulseTimer = 0;
+    this.animPhase = Math.random() * Math.PI * 2;
+    this._landingRecoverTimer = 0;
+    this._prevGrounded = false;
 
     this.scaleFactor = CONFIG.MONSTER_ROBOT?.SCALE || 1.5;
 
@@ -543,10 +546,13 @@ export class MonsterRobotModel {
     this.root.position.copy(this.position);
     this.parts.main.scale.set(this.scaleFactor, this.scaleFactor, this.scaleFactor);
 
-    // 3D GLB Integration for Robots: R1 (robot_security_patrol for Apex), R3 (robot_quadruped_scout for Mini), R2 fallback
-    const glbKey = variant === "apex" ? "robot_security_patrol" : (assetLoader.has("robot_quadruped_scout") ? "robot_quadruped_scout" : "robot_tracked_ugv");
+    // Use the FULL 10-bone articulated robot_security_patrol.glb for BOTH Apex and Mini
+    // (robot_quadruped_scout.glb is unrigged with 0 bones, causing frozen sliding!).
+    // Differentiate Mini vs Apex via scale, posture speed, and distinct armor material tints.
+    const glbKey = assetLoader.has("robot_security_patrol") ? "robot_security_patrol" : "robot_quadruped_scout";
     if (assetLoader.has(glbKey)) {
-      if (!this.parts.customGlbMesh || this.parts.customGlbKey !== glbKey) {
+      const desiredVariantKey = `${glbKey}_${variant}`;
+      if (!this.parts.customGlbMesh || this.parts.customGlbKey !== desiredVariantKey) {
         if (this.parts.customGlbMesh) {
           this.parts.main.remove(this.parts.customGlbMesh);
         }
@@ -558,7 +564,43 @@ export class MonsterRobotModel {
           meshInstance.position.set(0, 0, 0);
           this.parts.main.add(meshInstance);
           this.parts.customGlbMesh = meshInstance;
-          this.parts.customGlbKey = glbKey;
+          this.parts.customGlbKey = desiredVariantKey;
+
+          // Distinct variant finish: Mini = Gunmetal/Amber Scout, Apex = Dark Obsidian/Crimson Boss
+          const clonedMats = new Map();
+          meshInstance.traverse((node) => {
+            if (!node.isMesh || !node.material || Array.isArray(node.material)) return;
+            const srcMat = node.material;
+            let mat = clonedMats.get(srcMat.uuid);
+            if (!mat) {
+              mat = srcMat.clone();
+              const mn = (mat.name || node.name || "").toLowerCase();
+              if (variant === "mini") {
+                if (mn.includes("eye") || mn.includes("visor") || mn.includes("core") || mn.includes("plasma")) {
+                  if (mat.emissive) mat.emissive.setHex(0xF59E0B);
+                  if (mat.color) mat.color.setHex(0xFBBF24);
+                  mat.emissiveIntensity = 1.8;
+                } else if (mat.color) {
+                  mat.color.multiply(new THREE.Color(0.76, 0.84, 0.96));
+                  if ("metalness" in mat) mat.metalness = Math.max(mat.metalness || 0, 0.65);
+                  if ("roughness" in mat) mat.roughness = Math.min(mat.roughness || 0.45, 0.34);
+                }
+              } else {
+                if (mn.includes("eye") || mn.includes("visor") || mn.includes("core") || mn.includes("plasma")) {
+                  if (mat.emissive) mat.emissive.setHex(0xEF4444);
+                  if (mat.color) mat.color.setHex(0xFF4D4D);
+                  mat.emissiveIntensity = 2.4;
+                } else if (mat.color) {
+                  mat.color.multiply(new THREE.Color(0.48, 0.36, 0.38));
+                  if ("metalness" in mat) mat.metalness = Math.max(mat.metalness || 0, 0.78);
+                  if ("roughness" in mat) mat.roughness = Math.min(mat.roughness || 0.42, 0.28);
+                }
+              }
+              clonedMats.set(srcMat.uuid, mat);
+            }
+            node.material = mat;
+          });
+
           // Bind articulated sub-nodes inside sculpted patrol sentinel GLB
           const glbHips = meshInstance.getObjectByName("hips");
           this.parts.glbRig = glbHips ? {
@@ -1281,50 +1323,138 @@ export class MonsterRobotModel {
   }
 
   animate(dt, speedRatio = 1.0) {
-    const time = performance.now() * 0.001;
+    const safeDt = Math.max(0.001, Math.min(0.05, dt || 0.016));
+    const cadence = this.variant === "apex" ? 9.8 : 12.6;
+    this.animPhase = (this.animPhase || 0) + safeDt * cadence * Math.max(0.85, speedRatio);
+    const phase = this.animPhase;
     const { hips, torso, head, leftArm, rightArm, leftLeg, rightLeg, vacuumCore } = this.parts;
 
-    if (vacuumCore) {
-      vacuumCore.rotation.z += 12.0 * dt;
+    // Detect touchdown to play crisp shock-absorbing knee crouch recovery
+    if (this.isGrounded && !this._prevGrounded) {
+      this._landingRecoverTimer = 0.22;
     }
+    this._prevGrounded = this.isGrounded;
+    if (this._landingRecoverTimer > 0) {
+      this._landingRecoverTimer = Math.max(0, this._landingRecoverTimer - safeDt);
+    }
+    const landingCrouch = this._landingRecoverTimer > 0
+      ? Math.sin((this._landingRecoverTimer / 0.22) * Math.PI)
+      : 0;
+
+    if (vacuumCore) {
+      vacuumCore.rotation.z += 12.0 * safeDt;
+    }
+
+    const blend = 1.0 - Math.exp(-14.0 * safeDt);
 
     if (this.parts.customGlbMesh && this.parts.customGlbMesh.visible) {
       const rig = this.parts.glbRig;
       if (rig) {
-        if (rig.vacuumCore) rig.vacuumCore.rotation.z += 10.0 * dt;
-        if (this.state === "sliding") {
-          rig.hips.position.y = THREE.MathUtils.lerp(rig.hips.position.y, rig.baseHipsY * 0.45, 0.25);
-          rig.hips.rotation.x = THREE.MathUtils.lerp(rig.hips.rotation.x, -0.62, 0.25);
-          if (rig.torso) rig.torso.rotation.x = THREE.MathUtils.lerp(rig.torso.rotation.x, 0.38, 0.25);
-          if (rig.leftLeg) rig.leftLeg.rotation.x = -1.1;
-          if (rig.rightLeg) rig.rightLeg.rotation.x = -0.9;
-          if (rig.leftArm) rig.leftArm.rotation.x = 0.6;
-          if (rig.rightArm) rig.rightArm.rotation.x = 0.6;
+        if (rig.vacuumCore) {
+          rig.vacuumCore.rotation.z += 10.0 * safeDt;
+          const pulse = 1.0 + Math.sin(phase * 1.4) * 0.12;
+          rig.vacuumCore.scale.setScalar(pulse);
+        }
+
+        if (this.state === "spawning" && !this.isGrounded) {
+          // Dramatic superhero air-drop landing brace
+          rig.hips.position.y = THREE.MathUtils.lerp(rig.hips.position.y, rig.baseHipsY * 0.92, blend);
+          rig.hips.rotation.x = THREE.MathUtils.lerp(rig.hips.rotation.x, 0.22, blend);
+          rig.hips.rotation.z = THREE.MathUtils.lerp(rig.hips.rotation.z, 0, blend);
+          if (rig.torso) {
+            rig.torso.rotation.x = THREE.MathUtils.lerp(rig.torso.rotation.x, 0.26, blend);
+            rig.torso.rotation.y = THREE.MathUtils.lerp(rig.torso.rotation.y, 0, blend);
+          }
+          if (rig.leftLeg) rig.leftLeg.rotation.x = THREE.MathUtils.lerp(rig.leftLeg.rotation.x, -0.58, blend);
+          if (rig.leftCalf) rig.leftCalf.rotation.x = THREE.MathUtils.lerp(rig.leftCalf.rotation.x, 0.92, blend);
+          if (rig.rightLeg) rig.rightLeg.rotation.x = THREE.MathUtils.lerp(rig.rightLeg.rotation.x, -0.25, blend);
+          if (rig.rightCalf) rig.rightCalf.rotation.x = THREE.MathUtils.lerp(rig.rightCalf.rotation.x, 0.55, blend);
+          if (rig.leftArm) {
+            rig.leftArm.rotation.x = THREE.MathUtils.lerp(rig.leftArm.rotation.x, -0.55, blend);
+            rig.leftArm.rotation.z = THREE.MathUtils.lerp(rig.leftArm.rotation.z, -0.35, blend);
+          }
+          if (rig.rightArm) {
+            rig.rightArm.rotation.x = THREE.MathUtils.lerp(rig.rightArm.rotation.x, -0.55, blend);
+            rig.rightArm.rotation.z = THREE.MathUtils.lerp(rig.rightArm.rotation.z, 0.35, blend);
+          }
+        } else if (this.state === "sliding") {
+          rig.hips.position.y = THREE.MathUtils.lerp(rig.hips.position.y, rig.baseHipsY * 0.48, blend);
+          rig.hips.rotation.x = THREE.MathUtils.lerp(rig.hips.rotation.x, -0.58, blend);
+          rig.hips.rotation.z = THREE.MathUtils.lerp(rig.hips.rotation.z, 0, blend);
+          if (rig.torso) {
+            rig.torso.rotation.x = THREE.MathUtils.lerp(rig.torso.rotation.x, 0.42, blend);
+            rig.torso.rotation.y = THREE.MathUtils.lerp(rig.torso.rotation.y, 0, blend);
+          }
+          if (rig.leftLeg) rig.leftLeg.rotation.x = THREE.MathUtils.lerp(rig.leftLeg.rotation.x, -1.05, blend);
+          if (rig.leftCalf) rig.leftCalf.rotation.x = THREE.MathUtils.lerp(rig.leftCalf.rotation.x, 1.15, blend);
+          if (rig.rightLeg) rig.rightLeg.rotation.x = THREE.MathUtils.lerp(rig.rightLeg.rotation.x, -0.92, blend);
+          if (rig.rightCalf) rig.rightCalf.rotation.x = THREE.MathUtils.lerp(rig.rightCalf.rotation.x, 1.05, blend);
+          if (rig.leftArm) {
+            rig.leftArm.rotation.x = THREE.MathUtils.lerp(rig.leftArm.rotation.x, 0.58, blend);
+            rig.leftArm.rotation.z = THREE.MathUtils.lerp(rig.leftArm.rotation.z, -0.18, blend);
+          }
+          if (rig.rightArm) {
+            rig.rightArm.rotation.x = THREE.MathUtils.lerp(rig.rightArm.rotation.x, 0.58, blend);
+            rig.rightArm.rotation.z = THREE.MathUtils.lerp(rig.rightArm.rotation.z, 0.18, blend);
+          }
         } else if (this.state === "jumping") {
-          rig.hips.position.y = THREE.MathUtils.lerp(rig.hips.position.y, rig.baseHipsY, 0.2);
-          rig.hips.rotation.x = THREE.MathUtils.lerp(rig.hips.rotation.x, -0.22, 0.2);
-          if (rig.torso) rig.torso.rotation.x = 0.08;
-          if (rig.leftLeg) rig.leftLeg.rotation.x = 0.72;
-          if (rig.rightLeg) rig.rightLeg.rotation.x = -0.55;
-          if (rig.leftArm) rig.leftArm.rotation.x = -1.15;
-          if (rig.rightArm) rig.rightArm.rotation.x = -1.15;
+          rig.hips.position.y = THREE.MathUtils.lerp(rig.hips.position.y, rig.baseHipsY + 0.08, blend);
+          rig.hips.rotation.x = THREE.MathUtils.lerp(rig.hips.rotation.x, -0.18, blend);
+          rig.hips.rotation.z = THREE.MathUtils.lerp(rig.hips.rotation.z, 0, blend);
+          if (rig.torso) {
+            rig.torso.rotation.x = THREE.MathUtils.lerp(rig.torso.rotation.x, 0.20, blend);
+            rig.torso.rotation.y = THREE.MathUtils.lerp(rig.torso.rotation.y, 0, blend);
+          }
+          if (rig.leftLeg) rig.leftLeg.rotation.x = THREE.MathUtils.lerp(rig.leftLeg.rotation.x, -0.78, blend);
+          if (rig.leftCalf) rig.leftCalf.rotation.x = THREE.MathUtils.lerp(rig.leftCalf.rotation.x, 0.95, blend);
+          if (rig.rightLeg) rig.rightLeg.rotation.x = THREE.MathUtils.lerp(rig.rightLeg.rotation.x, 0.58, blend);
+          if (rig.rightCalf) rig.rightCalf.rotation.x = THREE.MathUtils.lerp(rig.rightCalf.rotation.x, 0.42, blend);
+          if (rig.leftArm) {
+            rig.leftArm.rotation.x = THREE.MathUtils.lerp(rig.leftArm.rotation.x, -1.05, blend);
+            rig.leftArm.rotation.z = THREE.MathUtils.lerp(rig.leftArm.rotation.z, -0.22, blend);
+          }
+          if (rig.rightArm) {
+            rig.rightArm.rotation.x = THREE.MathUtils.lerp(rig.rightArm.rotation.x, 0.45, blend);
+            rig.rightArm.rotation.z = THREE.MathUtils.lerp(rig.rightArm.rotation.z, 0.22, blend);
+          }
         } else {
-          const stride = Math.sin(time * 14 * speedRatio);
-          rig.hips.position.y = rig.baseHipsY + Math.abs(stride) * 0.10;
-          rig.hips.rotation.x = 0;
-          if (rig.torso) rig.torso.rotation.x = 0.12;
-          if (rig.leftLeg) rig.leftLeg.rotation.x = stride * 0.88;
-          if (rig.rightLeg) rig.rightLeg.rotation.x = -stride * 0.88;
-          if (rig.leftCalf) rig.leftCalf.rotation.x = Math.max(0, -stride * 0.75);
-          if (rig.rightCalf) rig.rightCalf.rotation.x = Math.max(0, stride * 0.75);
-          if (rig.leftArm) rig.leftArm.rotation.x = -stride * 0.85;
-          if (rig.rightArm) rig.rightArm.rotation.x = stride * 0.85;
-          if (rig.head) rig.head.rotation.y = Math.sin(time * 6) * 0.12;
+          // Heavy athletic mech sprint cycle with forward drive, knee bend, torso twist, and arm pump
+          const stride = Math.sin(phase);
+          const doubleBeat = Math.abs(Math.cos(phase));
+          const bounce = doubleBeat * 0.14 - landingCrouch * 0.22;
+
+          rig.hips.position.y = rig.baseHipsY + bounce;
+          rig.hips.rotation.x = THREE.MathUtils.lerp(rig.hips.rotation.x, 0.08 + landingCrouch * 0.16, blend);
+          rig.hips.rotation.z = THREE.MathUtils.lerp(rig.hips.rotation.z, stride * 0.055, blend);
+
+          if (rig.torso) {
+            rig.torso.rotation.x = THREE.MathUtils.lerp(rig.torso.rotation.x, 0.22 + doubleBeat * 0.05 + landingCrouch * 0.18, blend);
+            rig.torso.rotation.y = THREE.MathUtils.lerp(rig.torso.rotation.y, -stride * 0.16, blend);
+          }
+
+          if (rig.leftLeg) rig.leftLeg.rotation.x = stride * 0.86;
+          if (rig.rightLeg) rig.rightLeg.rotation.x = -stride * 0.86;
+          if (rig.leftCalf) rig.leftCalf.rotation.x = 0.16 + Math.max(0, -stride) * 0.92;
+          if (rig.rightCalf) rig.rightCalf.rotation.x = 0.16 + Math.max(0, stride) * 0.92;
+
+          if (rig.leftArm) {
+            rig.leftArm.rotation.x = -stride * 0.82;
+            rig.leftArm.rotation.z = -0.14;
+          }
+          if (rig.rightArm) {
+            rig.rightArm.rotation.x = stride * 0.82;
+            rig.rightArm.rotation.z = 0.14;
+          }
+          if (rig.head) {
+            rig.head.rotation.y = Math.sin(phase * 0.42) * 0.18 + stride * 0.08;
+            rig.head.rotation.x = -0.14;
+          }
         }
         this.parts.customGlbMesh.position.y = 0;
         this.parts.customGlbMesh.rotation.set(0, 0, 0);
         this.parts.customGlbMesh.scale.y = 1.0;
       } else {
+        // Safety fallback if GLB ever lacks bones
         if (this.state === "sliding") {
           this.parts.customGlbMesh.position.y = 0.2;
           this.parts.customGlbMesh.rotation.x = -0.35;
@@ -1334,9 +1464,9 @@ export class MonsterRobotModel {
           this.parts.customGlbMesh.rotation.x = -0.15;
           this.parts.customGlbMesh.scale.y = 1.0;
         } else {
-          this.parts.customGlbMesh.position.y = Math.abs(Math.sin(time * 14 * speedRatio)) * 0.12;
-          this.parts.customGlbMesh.rotation.x = 0.08;
-          this.parts.customGlbMesh.rotation.y = Math.sin(time * 7) * 0.06;
+          this.parts.customGlbMesh.position.y = Math.abs(Math.sin(phase)) * 0.14;
+          this.parts.customGlbMesh.rotation.x = 0.12;
+          this.parts.customGlbMesh.rotation.y = Math.sin(phase * 0.5) * 0.08;
           this.parts.customGlbMesh.scale.y = 1.0;
         }
       }
@@ -1363,19 +1493,19 @@ export class MonsterRobotModel {
       return;
     }
 
-    hips.position.y = 1.35 + Math.abs(Math.sin(time * 14 * speedRatio)) * 0.14;
-    hips.rotation.x = 0;
-    torso.rotation.x = 0.12;
+    hips.position.y = 1.35 + Math.abs(Math.sin(phase)) * 0.14;
+    hips.rotation.x = 0.06;
+    torso.rotation.x = 0.20;
 
-    const runCycle = Math.sin(time * 14 * speedRatio);
-    leftLeg.legRoot.rotation.x = runCycle * 0.95;
-    rightLeg.legRoot.rotation.x = -runCycle * 0.95;
+    const runCycle = Math.sin(phase);
+    leftLeg.legRoot.rotation.x = runCycle * 0.92;
+    rightLeg.legRoot.rotation.x = -runCycle * 0.92;
     leftLeg.knee.rotation.x = Math.max(0, -runCycle * 0.85);
     rightLeg.knee.rotation.x = Math.max(0, runCycle * 0.85);
 
-    leftArm.armRoot.rotation.x = -runCycle * 0.9;
-    rightArm.armRoot.rotation.x = runCycle * 0.9;
+    leftArm.armRoot.rotation.x = -runCycle * 0.88;
+    rightArm.armRoot.rotation.x = runCycle * 0.88;
 
-    head.rotation.y = Math.sin(time * 6) * 0.12;
+    head.rotation.y = Math.sin(phase * 0.42) * 0.15;
   }
 }

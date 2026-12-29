@@ -3,7 +3,7 @@
  * Main Web Application Entry Point
  */
 
-import { GameEngine3D } from "./game3D.js?v=20261228_score_v100";
+import { GameEngine3D } from "./game3D.js?v=20261229_coin_powerup_v109";
 import { assetLoader } from "./models/assetLoader3D.js?v=20261228_batch3_v98";
 
 function initPwaSupport() {

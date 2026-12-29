@@ -60,6 +60,7 @@ export const MUSIC_THEMES = [
   }
 ];
 
+const AUDIO_ASSET_VERSION = "20261229_fixes_v105";
 const THEME_STORAGE_KEY = "prabhas3DMusicTheme";
 
 export class AudioManager3D {
@@ -83,6 +84,7 @@ export class AudioManager3D {
     this._themeBuffers = new Map();
     this._themeLoopBounds = new Map();
     this._themeLoadPromises = new Map();
+    this._fadingSources = [];
     this._loadGeneration = 0;
 
     // Active playback state with exact pause/resume offset tracking
@@ -191,6 +193,8 @@ export class AudioManager3D {
         for (let i = 0; i < trainSize; i++) trData[i] = (Math.random() * 2 - 1);
 
         this.isInitialized = true;
+        // Silently preload active saved MP3 theme immediately so it plays cleanly with zero synth fallback glitch
+        this.loadThemeBuffer(this.currentThemeId);
       }
     } catch (e) {
       // AudioContext unavailable
@@ -253,7 +257,8 @@ export class AudioManager3D {
 
     const loadPromise = (async () => {
       try {
-        const resp = await fetch(theme.url);
+        const versionedUrl = `${theme.url}?v=${AUDIO_ASSET_VERSION}`;
+        const resp = await fetch(versionedUrl, { cache: "no-cache" });
         if (!resp.ok) return null;
         const ab = await resp.arrayBuffer();
         if (!this.ctx) return null;
@@ -335,18 +340,31 @@ export class AudioManager3D {
     this.bgmSourceGain = null;
 
     if (oldSource) {
+      // Stop any previously fading sources immediately so rapid theme switches never overlap audio!
+      if (this._fadingSources && this._fadingSources.length > 0) {
+        for (let i = 0; i < this._fadingSources.length; i++) {
+          const prev = this._fadingSources[i];
+          try { prev.source.onended = null; prev.source.stop(); } catch (_) {}
+          try { prev.source.disconnect(); prev.gain?.disconnect(); } catch (_) {}
+        }
+        this._fadingSources.length = 0;
+      }
       try {
         if (this.ctx && oldGain) {
           const now = this.ctx.currentTime;
           oldGain.gain.cancelScheduledValues(now);
           oldGain.gain.setValueAtTime(Math.max(0.0001, oldGain.gain.value), now);
-          oldGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.04);
-          oldSource.stop(now + 0.045);
+          oldGain.gain.linearRampToValueAtTime(0.0001, now + 0.02);
+          oldSource.stop(now + 0.025);
+          const entry = { source: oldSource, gain: oldGain };
+          this._fadingSources.push(entry);
           oldSource.onended = () => {
             try {
               oldSource.disconnect();
               oldGain.disconnect();
             } catch (e) {}
+            const idx = this._fadingSources.indexOf(entry);
+            if (idx >= 0) this._fadingSources.splice(idx, 1);
           };
         } else {
           oldSource.stop();
@@ -406,26 +424,31 @@ export class AudioManager3D {
       return;
     }
 
-    // Start low-jitter procedural groove immediately while MP3 decodes, then hand off cleanly
+    // Wait cleanly for the real MP3 theme to decode instead of blasting the old retro synth!
+    // Only fall back to the procedural synth if fetch/decode genuinely fails (e.g., offline without cache).
     this.bgmTempo = theme.bpm || 128;
+    this.stopProceduralBgm();
     this.stopBgmBuffer(false);
-    this.startProceduralBgm();
 
     this.loadThemeBuffer(theme.id).then((decoded) => {
       if (
-        decoded &&
-        gen === this._loadGeneration &&
-        !this.isMuted &&
-        this._musicWantPlaying === mode &&
-        this.currentThemeId === theme.id &&
-        this.ctx
+        gen !== this._loadGeneration ||
+        this.isMuted ||
+        this._musicWantPlaying !== mode ||
+        this.currentThemeId !== theme.id ||
+        !this.ctx
       ) {
+        return;
+      }
+      if (decoded) {
         this._startBufferPlayback(
           decoded,
           this._themeLoopBounds.get(theme.id),
           restart ? 0 : this._bgmPauseOffset,
           this._musicWantPlaying === "menu" ? 1.0 : this._bgmActiveRate
         );
+      } else {
+        this.startProceduralBgm();
       }
     });
   }
